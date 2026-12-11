@@ -1,2 +1,17 @@
 .next
 node_modules
+out/
+.wrangler/
+.dev.vars*
+.env*
+*.tsbuildinfo
+# Promo code output must never be committed (plaintext codes / hashed inserts)
+scripts/**/*.csv
+scripts/**/*.sql
+promo-out/
+**/promo-codes*.csv
+**/promo-codes*.sql
+
+# Headless render output (tests, CLI)
+tests/__output__/
+renders/

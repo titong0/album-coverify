@@ -1,0 +1,10 @@
+// Cloudflare Pages front door: album-coverify.pages.dev
+// Serves the static export (../out) and forwards /api/* and /p/* to the
+// album-coverify Worker through a service binding (same origin, no CORS).
+// Deploy from this folder: npx wrangler pages deploy
+{
+  "name": "album-coverify",
+  "pages_build_output_dir": "../out",
+  "compatibility_date": "2026-12-07",
+  "services": [{ "binding": "API", "service": "album-coverify" }]
+}

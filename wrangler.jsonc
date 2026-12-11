@@ -1,0 +1,29 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "album-coverify",
+  "main": "worker/index.ts",
+  // Public entry is album-coverify.pages.dev (cf-pages/), which reaches this Worker via a service binding.
+  "workers_dev": false,
+  "preview_urls": false,
+  "compatibility_date": "2026-12-07",
+  "assets": {
+    "directory": "./out",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*", "/p/*"],
+    "not_found_handling": "404-page"
+  },
+  "ai": { "binding": "AI" },
+  "ratelimits": [
+    { "name": "IP_LIMIT", "namespace_id": "8421", "simple": { "limit": 5, "period": 60 } },
+    { "name": "PROMO_LIMIT", "namespace_id": "8422", "simple": { "limit": 10, "period": 60 } }
+  ],
+  // No database_id: wrangler 4 provisions the D1 database on first deploy.
+  "d1_databases": [{ "binding": "DB", "database_name": "album-coverify", "migrations_dir": "migrations" }],
+  "vars": {
+    "AI_PROVIDER": "cloudflare",
+    "NEURONS_PER_GENERATION": "110",
+    "PUBLIC_DAILY_NEURONS": "6000",
+    "TOTAL_DAILY_NEURONS": "8000",
+    "ACCOUNT_DAILY_NEURONS_GUARD": "9500"
+  }
+}
