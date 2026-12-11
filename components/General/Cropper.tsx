@@ -1,7 +1,6 @@
 import React, { useRef, useEffect, useState } from "react";
 import ReactCrop, { Crop, ReactCropProps } from "react-image-crop";
-import { stateSetter } from "../../src/types";
-import { canvasPreview, asyncBlob } from "../../src/utils";
+import { canvasPreview, canvasToBlob } from "./cropImage";
 
 type CropperProps = {
   imageSrc: string;
@@ -33,7 +32,7 @@ const Cropper: React.FC<CropperProps> = ({
     if (completedCrop.width === 0) return;
     setCropping(true);
     canvasPreview(srcRef.current, croppedRef.current, completedCrop);
-    const blob = await asyncBlob(croppedRef.current);
+    const blob = await canvasToBlob(croppedRef.current);
     setImage(URL.createObjectURL(blob));
     setCompletedCrop(undefined);
     setCrop(undefined);

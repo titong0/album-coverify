@@ -1,9 +1,8 @@
 import React, { InputHTMLAttributes, Dispatch, SetStateAction } from "react";
-import { stateSetter } from "../../src/types";
 
 type TextInputProps = InputHTMLAttributes<HTMLInputElement> & {
   value: string;
-  setValue: stateSetter<string>;
+  setValue: (value: string) => void;
   name: string;
   label: string;
   className: string;

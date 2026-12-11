@@ -1,26 +1,12 @@
-## MIGRATION
+## Done (renderer refactor, 2026-12)
 
-### Typescript
+- Typed cover definitions for all editors (`src/covers/*`).
+- Generic inputs: image (upload, crop, size, position), text, color, range,
+  checkbox, rects; all controlled, built from each cover's `controls`.
+- Generic draw functions in `src/cover/Drawer.ts`; headless rendering + tests.
 
-Create types for all editors
+## Ideas
 
-### Other
-
-Create general inputs for
-
-- Fixed Position Image: it needs defaultSrc, src, setSrc
-- Image: it needs defaultSrc, src, setSrc. accepts: x, y, size
-- Text: should have name, label, color, setValue and value
-
-Create general Functions
-
-- DrawFixedImage: needs only src
-- DrawImage: needs params for src. accepts: width, height, x and y
-- DrawText: needs params for: font, color, content
-
-change all editors to use controlled inputs
-
-## What it should look like
-
-- Entry Point - pages/album-abbr.tsx
-- Editor - Components/\*\*Editor.tsx
+- Wolf: the second image has an `opacity` param but no slider (it never had one).
+- Text with outline/shadow and duotone/tint helpers, once a requested cover needs them.
+- Bundle the fallback fonts (Helvetica/monospace) so every browser renders the same.

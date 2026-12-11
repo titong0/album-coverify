@@ -1,12 +1,12 @@
 import React from "react";
-import { InputProps, stateSetter } from "../../src/types";
+import { InputProps } from "./types";
 
 type CheckboxInputProps = InputProps & {
   name?: string;
   label: string;
   containerClassName?: string;
   checked: boolean;
-  setValue: stateSetter<boolean>;
+  setValue: (value: boolean) => void;
 };
 const CheckBoxInput: React.FC<CheckboxInputProps> = ({
   checked,
@@ -17,7 +17,7 @@ const CheckBoxInput: React.FC<CheckboxInputProps> = ({
   ...inputProps
 }) => {
   return (
-    <div className={"flex items-center w-fit" + containerClassName}>
+    <div className={`flex items-center w-fit ${containerClassName ?? ""}`}>
       <label htmlFor={name || "range"}>{label}</label>
       <input
         name={name || "checkbox"}

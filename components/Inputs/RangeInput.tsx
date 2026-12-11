@@ -1,5 +1,5 @@
 import React from "react";
-import { InputProps, stateSetter } from "../../src/types";
+import { InputProps } from "./types";
 
 type RangeInputProps = InputProps & {
   name?: string;
@@ -17,7 +17,7 @@ const RangeInput: React.FC<RangeInputProps> = ({
   ...inputProps
 }) => {
   return (
-    <div className={"flex flex-col mt-2 " + className}>
+    <div className={`flex flex-col mt-2 ${className ?? ""}`}>
       <label htmlFor={name || "range"}>{label}</label>
       <input
         name={name || "range"}

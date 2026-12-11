@@ -1,8 +1,8 @@
-import { InputProps, stateSetter } from "../../src/types";
+import { InputProps } from "./types";
 
 type ColorInputProps = InputProps & {
   value: string;
-  setValue: stateSetter<string>;
+  setValue: (value: string) => void;
   label: string;
   className?: string;
 };

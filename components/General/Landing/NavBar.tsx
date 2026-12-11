@@ -16,15 +16,14 @@ const NavBar = () => {
       <ul className="flex justify-around p-5">
         {NAV_LINKS.map((link, index) => (
           <li key={link.path}>
-            <Link href={link.path} passHref>
-              <a
-                tabIndex={index + 1}
-                className={`${
-                  link.path === Router.pathname ? "underline" : ""
-                } cursor-pointer hover:underline text-lg p-5`}
-              >
-                {link.display}
-              </a>
+            <Link
+              href={link.path}
+              tabIndex={index + 1}
+              className={`${
+                link.path === Router.pathname ? "underline" : ""
+              } cursor-pointer hover:underline text-lg p-5`}
+            >
+              {link.display}
             </Link>
           </li>
         ))}
