@@ -148,9 +148,20 @@ const CoverEditor: React.FC<{ cover: CoverDefinition }> = ({ cover }) => {
                 [key]: {
                   ...prev[key],
                   src,
-                  ...(fresh ? { frame: placement, fit: "cover" } : {}),
+                  ...(fresh
+                    ? {
+                        crop: undefined,
+                        frame: placement,
+                        fit:
+                          src === cover.defaults[key].src ? undefined : "cover",
+                      }
+                    : {}),
                 },
               }))
+            }
+            crop={params[key].crop}
+            onCrop={(crop) =>
+              setParams((prev) => ({ ...prev, [key]: { ...prev[key], crop } }))
             }
             frame={params[key].frame ?? placement}
             open={framing === key}

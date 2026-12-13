@@ -1,3 +1,4 @@
+import { cropSource } from "../cover/crop";
 import { placement } from "../../public/frame";
 import { Drawer, ImageParam, LoadedImage, Studio } from "../cover";
 import { subjects } from "./subjects";
@@ -57,7 +58,11 @@ export async function fill(
   x = 500,
   y = 500,
 ) {
-  const img = await d.platform.loadImage(image.src);
+  const img = cropSource(
+    d.platform,
+    await d.platform.loadImage(image.src),
+    image.crop,
+  );
   const k = (scale * 1000) / Math.min(img.width, img.height);
   d.ctx.drawImage(
     img,
@@ -84,10 +89,25 @@ export async function portrait(
     featherTop?: boolean;
   },
 ) {
-  const src = await d.platform.loadImage(p.image.src);
+  const original = await d.platform.loadImage(p.image.src);
+  const crop = p.image.crop;
+  const src = cropSource(d.platform, original, crop);
   const data = p.image.portrait;
-  const face = data?.face,
-    box = data?.box ?? { x: 0, y: 0, w: src.width, h: src.height };
+  let face = data?.face;
+  if (crop && face) {
+    const x = face.x - original.width * crop.x;
+    const y = face.y - original.height * crop.y;
+    face =
+      x >= 0 && y >= 0 && x < src.width && y < src.height
+        ? { ...face, x, y }
+        : undefined;
+  }
+  const box = (!crop && data?.box) || {
+    x: 0,
+    y: 0,
+    w: src.width,
+    h: src.height,
+  };
   const body = opt.body;
   const center =
     body || !face
@@ -110,6 +130,7 @@ export async function portrait(
       ),
     );
   }
+  if (crop && face && !body) k /= Math.sqrt(crop.width * crop.height);
   k *= p.zoom / 100;
   const angle = rad(p.angle) - (opt.level ? (face?.roll ?? 0) : 0);
   const w = src.width * k,
@@ -134,7 +155,7 @@ export async function portrait(
           c.drawImage(img, 0, 0, w, h);
           c.restore();
         }
-    } else if (!body && face && data?.mask && !opt.bottom) {
+    } else if (!crop && !body && face && data?.mask && !opt.bottom) {
       // Continue cropped shoulder seams downwards instead of ending the shirt
       // at a hard vertical line. Reflect a narrow margin in both color and alpha.
       for (const side of [-1, 1]) {
@@ -169,7 +190,7 @@ export async function portrait(
   if (data?.mask && !opt.original) {
     const matte = await d.platform.loadImage(data.mask);
     map = layer(d);
-    draw(map, matte);
+    draw(map, cropSource(d.platform, matte, crop));
     cut.ctx.globalCompositeOperation = "destination-in";
     cut.ctx.drawImage(map.ctx.canvas, 0, 0);
     cut.ctx.globalCompositeOperation = "source-over";

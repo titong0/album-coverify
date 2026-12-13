@@ -1,11 +1,12 @@
 import React, { useEffect, useRef, useState } from "react";
-import { FiScissors, FiUpload } from "react-icons/fi";
+import { FiUpload } from "react-icons/fi";
 import { type Analysis, decode, encode } from "./portrait";
 import { retirePhotoUrl } from "../../src/cover/platform/photoUrls";
+import SamplePhotos from "./SamplePhotos";
 import MaskEditor from "./MaskEditor";
 import FramePanel from "./FramePanel";
 import { placement } from "../../public/frame";
-import type { PhotoFrame } from "../../src/cover";
+import type { Crop, ImageParam, PhotoFrame } from "../../src/cover";
 import s from "./Studio.module.css";
 
 type Props = {
@@ -13,6 +14,8 @@ type Props = {
   name: string;
   label?: string;
   initial: string;
+  crop?: Crop;
+  onCrop: (crop?: Crop) => void;
   frame: PhotoFrame;
   open: boolean;
   toggle: (open: boolean) => void;
@@ -31,6 +34,8 @@ export default function PhotoSource({
   label,
   initial,
   frame,
+  crop,
+  onCrop,
   open,
   toggle,
   update,
@@ -62,31 +67,41 @@ export default function PhotoSource({
     return result;
   }
 
-  async function process(source: File | string, cut: boolean, manual?: Blob) {
+  async function process(
+    source: File | string,
+    cut: boolean,
+    manual?: Blob,
+    sample?: ImageParam,
+  ) {
     setBusy(true);
     onBusy(name, true);
     setStatus("Reading photo…");
     setRefine(false);
     try {
-      const fresh = typeof source !== "string";
+      const upload = typeof source !== "string";
       const canvas = await decode(
-        fresh ? source : await (await fetch(source)).blob(),
+        upload ? source : await (await fetch(source)).blob(),
       );
       if (!alive.current) return;
       let src: string;
-      if (fresh || source === initial) {
+      if (upload) {
         const blob = await encode(canvas);
         if (!alive.current) return;
         src = url(blob);
       } else src = source;
       const next: Photo = {
         source: src,
+        mask: sample?.portrait?.mask,
       };
       setStatus("");
       if (cut) {
         try {
           setStatus("Removing background…");
-          let mask = manual;
+          const cached =
+            sample?.portrait?.mask ??
+            (!upload && source === photo.source ? photo.mask : undefined);
+          let mask =
+            manual ?? (cached ? await (await fetch(cached)).blob() : undefined);
           if (!mask) mask = (await analyze(canvas)).mask;
           if (!alive.current) return;
           if (!mask) throw new Error("Missing mask");
@@ -110,7 +125,7 @@ export default function PhotoSource({
       if (!alive.current) return;
       setPhoto(next);
       setRemove(!!next.cut);
-      onChange(next.cut ?? src, fresh);
+      onChange(next.cut ?? src, upload || !!sample);
       urls.current.forEach((old) => {
         if (!Object.values(next).includes(old)) {
           retirePhotoUrl(old);
@@ -130,6 +145,10 @@ export default function PhotoSource({
   return (
     <div className={s.imageInput}>
       <FramePanel
+        source={photo.source}
+        crop={crop}
+        onCrop={onCrop}
+        refine={() => setRefine(true)}
         label={label}
         value={frame}
         open={open}
@@ -153,8 +172,26 @@ export default function PhotoSource({
             }}
           />
         </label>
+        <SamplePhotos
+          initial={{ src: initial }}
+          current={photo.source}
+          disabled={busy}
+          label={label}
+          choose={(sample) => {
+            if (sample.src === initial) {
+              setPhoto({ source: initial });
+              setStatus("");
+              setRemove(automatic);
+              onChange(initial, true);
+              urls.current.forEach(retirePhotoUrl);
+              urls.current.clear();
+            } else {
+              void process(sample.src, remove, undefined, sample);
+            }
+          }}
+        />
       </FramePanel>
-      {photo.source !== initial && (
+      {(photo.source !== initial || photo.cut) && (
         <label className={s.toggle}>
           Remove background
           <input
@@ -178,11 +215,6 @@ export default function PhotoSource({
         <p role="status" className={s.hint}>
           {status}
         </p>
-      )}
-      {(remove || !!status) && !busy && photo.source !== initial && (
-        <button type="button" onClick={() => setRefine(true)}>
-          <FiScissors /> Refine cutout
-        </button>
       )}
       {refine && (
         <MaskEditor

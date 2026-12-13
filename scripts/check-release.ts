@@ -2,13 +2,14 @@
 // No uploads, promo requests or AI calls.
 import assert from "node:assert/strict";
 import { readFile, stat } from "node:fs/promises";
-import { catalog } from "../src/covers";
+import { catalog, COVERS } from "../src/covers";
 import { SITE } from "../src/site";
 
 const live = process.argv.includes("--live");
 const assets = new Set([
   "/deck.css",
   "/frame.js",
+  "/crop.js",
   "/studio/portrait.js",
   "/tonearm.svg",
 ]);
@@ -118,6 +119,28 @@ async function check() {
   assert.ok((await read("/agc/index.html")).includes("frameGesture"));
   for (const name of ["chain_cuban", "chain_tennis", "cross", "grill"])
     assets.add("/agc/assets/" + name + ".webp");
+  for (const name of ["smile", "portrait", "man", "studio", "wall"]) {
+    assets.add("/agc/samples/" + name + ".webp");
+    assets.add("/agc/samples/" + name + ".json");
+  }
+  for (const name of ["smile", "portrait", "man", "studio", "wall", "suit"]) {
+    assets.add("/defaults/" + name + ".jpg");
+    assets.add("/examples/preview/photo-" + name + ".jpg.webp");
+    if (name !== "smile") assets.add("/assets/studio/" + name + "-mask.webp");
+  }
+  for (const cover of COVERS) {
+    for (const control of cover.controls) {
+      if (
+        control.type !== "image" ||
+        control.key === "city" ||
+        control.key === "crowd"
+      )
+        continue;
+      const src = cover.defaults[control.key].src;
+      assets.add(src);
+      assets.add("/examples/preview/photo-" + src.split("/").pop() + ".webp");
+    }
+  }
   for (const path of Array.from(assets)) {
     if (live) {
       const res = await request(path, "HEAD");

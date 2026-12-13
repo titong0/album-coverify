@@ -1,7 +1,8 @@
 import React, { useId, useRef, useState } from "react";
-import { FiCrop, FiRotateCcw } from "react-icons/fi";
+import { FiCrop, FiMaximize, FiScissors, FiRotateCcw } from "react-icons/fi";
 import { frameGesture } from "../../public/frame";
-import type { PhotoFrame } from "../../src/cover";
+import { openCrop } from "../../public/crop";
+import type { Crop, PhotoFrame } from "../../src/cover";
 
 type Input = React.PointerEvent<HTMLElement> | React.KeyboardEvent<HTMLElement>;
 
@@ -44,6 +45,10 @@ export function useFrameInput(
 }
 
 type Props = {
+  source: string;
+  crop?: Crop;
+  onCrop: (crop?: Crop) => void;
+  refine?: () => void;
   children: React.ReactNode;
   open: boolean;
   toggle: (open: boolean) => void;
@@ -57,6 +62,10 @@ type Props = {
 
 export default function FramePanel({
   children,
+  source,
+  crop,
+  onCrop,
+  refine,
   open,
   toggle,
   value,
@@ -110,8 +119,29 @@ export default function FramePanel({
         }
       }}
     >
+      <div className="photo-inputs">{children}</div>
       <div className="photo-row">
-        {children}
+        <button
+          className="crop-key"
+          type="button"
+          disabled={disabled}
+          aria-haspopup="dialog"
+          data-cropped={!!crop}
+          onClick={(e) => openCrop(e.currentTarget, source, crop, onCrop)}
+        >
+          <FiCrop /> Crop
+        </button>
+        {refine && (
+          <button
+            type="button"
+            className="refine-key"
+            aria-haspopup="dialog"
+            disabled={disabled}
+            onClick={refine}
+          >
+            <FiScissors /> Refine cutout
+          </button>
+        )}
         <button
           type="button"
           ref={button}
@@ -122,7 +152,8 @@ export default function FramePanel({
           aria-controls={id}
           onClick={() => toggle(!open)}
         >
-          <FiCrop /> Frame <span className="frame-switch" aria-hidden="true" />
+          <FiMaximize /> Frame{" "}
+          <span className="frame-switch" aria-hidden="true" />
         </button>
       </div>
       <div id={id} className="frame-tray" aria-hidden={!open}>

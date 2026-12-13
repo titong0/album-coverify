@@ -1,3 +1,4 @@
+import { cropSource } from "./crop";
 import { anchorToTopLeft, scaleToFit } from "./geometry";
 import { fontSizeOf, wrapText } from "./text";
 import {
@@ -75,11 +76,15 @@ export class Drawer {
     options?: ImageOptions,
   ) {
     const image = typeof source === "string" ? { src: source } : source;
-    const img = await this.platform.loadImage(image.src);
+    const img = cropSource(
+      this.platform,
+      await this.platform.loadImage(image.src),
+      image.crop,
+    );
     const pos = anchorToTopLeft(at, box, options);
     const scale = Math.max(box.width / img.width, box.height / img.height);
     const dims =
-      image.fit === "cover"
+      image.fit === "cover" || image.crop
         ? { width: img.width * scale, height: img.height * scale }
         : box;
     this.drawFramed(img, image.frame, pos, box, dims, true);
@@ -137,7 +142,11 @@ export class Drawer {
     baseBox: Dimensions,
     options?: ImageOptions,
   ) {
-    const img = await this.platform.loadImage(image.src);
+    const img = cropSource(
+      this.platform,
+      await this.platform.loadImage(image.src),
+      image.crop,
+    );
     const size = image.size ?? 1;
     const dims = scaleToFit(
       { width: img.width, height: img.height },

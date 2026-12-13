@@ -5,13 +5,14 @@ import {
   FiMove,
   FiRotateCcw,
   FiUpload,
-  FiScissors,
 } from "react-icons/fi";
-import { CoverDefinition, Control, ImageParam } from "../../src/cover";
+import { CoverDefinition, Control, Crop, ImageParam } from "../../src/cover";
 import { useCoverRender } from "../../hooks/useCoverRender";
 import { placement } from "../../src/covers/photo";
 import { retirePhotoUrl } from "../../src/cover/platform/photoUrls";
 import FramePanel, { useFrameInput } from "./FramePanel";
+import { openCrop } from "../../public/crop";
+import SamplePhotos from "./SamplePhotos";
 import MaskEditor from "./MaskEditor";
 import { usePortraitAnalysis, decode, encode } from "./portrait";
 import s from "./Studio.module.css";
@@ -60,10 +61,7 @@ export default function StudioEditor({ cover }: { cover: CoverDefinition }) {
         : cover.slug === "madvillainy"
           ? "size"
           : undefined;
-  const canPaint =
-    image.src !== cover.defaults.image.src &&
-    !noCutout &&
-    !(isDive && params.hood && !params.front);
+  const canPaint = !noCutout && !(isDive && params.hood && !params.front);
   useEffect(() => {
     alive.current = true;
     return () => {
@@ -152,6 +150,7 @@ export default function StudioEditor({ cover }: { cover: CoverDefinition }) {
         Object.assign(values, { bridge: false, streetX: 0, streetY: 0 });
         if (layer) selectLayer(layer);
       }
+      if (key === "crowd") values.festival = false;
       if (key === "image") {
         Object.assign(values, placement, { angle: cover.defaults.angle });
         if (layer) {
@@ -260,6 +259,45 @@ export default function StudioEditor({ cover }: { cover: CoverDefinition }) {
     const key = item.key as string,
       v = params[key];
     if (isDive && params.front && key === "hood") return null;
+    const backgroundCrop = (label: string) => (
+      <button
+        type="button"
+        aria-haspopup="dialog"
+        onClick={(event) =>
+          openCrop(event.currentTarget, v.src, v.crop, (crop?: Crop) =>
+            change({ [key]: { ...v, crop } }),
+          )
+        }
+      >
+        {label}
+      </button>
+    );
+    if (key === "crowd") {
+      return (
+        <div key={key} className={s.looks} role="group" aria-label="Crowd">
+          <button
+            aria-pressed={
+              !params.festival && v.src === cover.defaults.crowd.src
+            }
+            onClick={() =>
+              change({ crowd: cover.defaults.crowd, festival: false })
+            }
+          >
+            Pit
+          </button>
+          <button
+            aria-pressed={params.festival}
+            onClick={() => change({ festival: true })}
+          >
+            Festival
+          </button>
+          {fileInput(key, "Your crowd")}
+          {!params.festival &&
+            v.src !== cover.defaults.crowd.src &&
+            backgroundCrop("Crop crowd")}
+        </div>
+      );
+    }
     if (key === "city") {
       const custom = v.src !== cover.defaults.city.src;
       return (
@@ -286,6 +324,7 @@ export default function StudioEditor({ cover }: { cover: CoverDefinition }) {
             key,
             custom && !params.bridge ? "Replace street" : "Your street",
           )}
+          {custom && !params.bridge && backgroundCrop("Crop street")}
         </div>
       );
     }
@@ -428,6 +467,10 @@ export default function StudioEditor({ cover }: { cover: CoverDefinition }) {
         </section>
         <fieldset className="deck-panel" disabled={!!busy}>
           <FramePanel
+            source={image.src}
+            crop={image.crop}
+            onCrop={(crop) => change({ image: { ...image, crop } })}
+            refine={canPaint ? () => setCutout(true) : undefined}
             open={framing}
             toggle={(open) => {
               if (open) {
@@ -444,13 +487,16 @@ export default function StudioEditor({ cover }: { cover: CoverDefinition }) {
             }
           >
             {fileInput("image", "Choose photo")}
+            <SamplePhotos
+              initial={cover.defaults.image}
+              current={image.src}
+              choose={(sample) => {
+                setTarget(photoLayer);
+                setNotice("");
+                change({ image: sample, ...(isDive ? { hood: true } : {}) });
+              }}
+            />
           </FramePanel>
-          {canPaint && (
-            <button onClick={() => setCutout(true)}>
-              <FiScissors />
-              Refine cutout
-            </button>
-          )}
           <p role="status" className={s.hint}>
             {notice || spec.hint}
           </p>
@@ -473,7 +519,7 @@ export default function StudioEditor({ cover }: { cover: CoverDefinition }) {
               onClick={() => {
                 change({
                   ...cover.defaults,
-                  image,
+                  image: { ...image, crop: undefined },
                   ...(isDive ? { hood: !!params.hood } : {}),
                 });
                 setTarget(photoLayer);

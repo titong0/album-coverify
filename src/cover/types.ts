@@ -72,7 +72,11 @@ export type PortraitData = {
 
 export type PhotoFrame = { dx: number; dy: number; zoom: number; angle: number };
 
+/** Fractions of the original photo, independent of framing and segmentation. */
+export type Crop = Point & Dimensions;
+
 export type ImageParam = {
+  crop?: Crop;
   frame?: PhotoFrame;
   /** Preserve an upload's proportions inside a fixed photo window. */
   fit?: "cover";

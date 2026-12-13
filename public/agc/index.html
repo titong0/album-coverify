@@ -53,10 +53,18 @@
 </div>
 <main class="deck-panel">
   <div class="photo-controls">
-    <div class="photo-row">
+    <div class="photo-inputs">
       <label class="deck-key pri">Choose photo<input id="file" type="file" accept="image/*"></label>
-      <button type="button" class="frame-key" id="frameKey" aria-expanded="false" aria-controls="frameTray">
+      <div id="samples" class="sample-photos" role="group" aria-label="Sample photos"></div>
+    </div>
+    <div class="photo-row">
+      <button type="button" id="crop" class="crop-key" disabled aria-haspopup="dialog">
         <svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true"><path d="M6 2v14q0 2 2 2h14M2 6h14q2 0 2 2v14"/></svg>
+        Crop
+      </button>
+      <button id="tool_brush" class="refine-key" disabled aria-pressed="false">Refine cutout</button>
+      <button type="button" class="frame-key" id="frameKey" aria-expanded="false" aria-controls="frameTray">
+        <svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg>
         Frame <span class="frame-switch" aria-hidden="true"></span>
       </button>
     </div>
@@ -88,7 +96,6 @@
       <button id="tool_preview" aria-pressed="false">Cover</button>
       <button id="tool_grill" aria-pressed="false">Grillz</button>
       <button id="tool_move" class="on" aria-pressed="true">Chains</button>
-      <button id="tool_brush" aria-pressed="false">Brush</button>
     </div>
     <div id="grillbox" hidden>
       <div class="hint">Draw a line from one corner of the smile to the other. Tap Cover to check the fit.</div>
@@ -115,6 +122,7 @@
 </div>
 
 <script type="module">
+import {openCrop} from "../crop.js";
 import {frameGesture, placement} from "../frame.js";
 /* ============================================================
    A Great Chaos — everything runs on-device.
@@ -221,8 +229,9 @@ function setMode(m) {
   G.mode = m;
   $('intro').hidden = m !== 'empty';
   $('file').disabled = m === 'busy';
+  for(const button of $('samples').querySelectorAll('button')) button.disabled = m === 'busy';
   $('retry').hidden = m !== 'failed';
-  $('frameKey').disabled = m === 'busy' || m === 'failed';
+  $('crop').disabled = $('tool_brush').disabled = $('frameKey').disabled = m !== 'edit';
   $('editbox').hidden = m !== 'edit';
   $('download').hidden = m !== 'edit';
   ovDirty(); updateCursor();
@@ -248,7 +257,7 @@ function updateCursor() {
 }
 $('tool_grill').addEventListener('click',()=>setTool('grill'));
 $('tool_move').addEventListener('click', () => setTool('move'));
-$('tool_brush').addEventListener('click', () => setTool('brush'));
+$('tool_brush').addEventListener('click', () => setTool(G.tool === 'brush' ? 'preview' : 'brush'));
 $('tool_preview').addEventListener('click', () => setTool('preview'));
 
 /* ---------------- ML loading ---------------- */
@@ -430,13 +439,39 @@ function fallbackGrill() {
 const gesture = frameGesture();
 function frameMatrix() {
   const {dx,dy,zoom,angle} = G.frame;
-  return new DOMMatrix().translate(W/2+dx,W/2+dy).rotate(angle).scale(zoom/100).translate(-W/2,-W/2);
+  const matrix = new DOMMatrix().translate(W/2+dx,W/2+dy-(G.crop ? G.initialFrame.dy : 0)).rotate(angle).scale(zoom/100);
+  if (!G.crop) return matrix.translate(-W/2,-W/2);
+  const {x,y,width,height} = G.crop;
+  return matrix.scale(W * 100 / G.initialFrame.zoom / Math.min(width,height)).translate(-x-width/2,-y-height/2);
 }
+function setCrop(rect) {
+  G.selection = rect;
+  const box = G.source;
+  G.crop = rect && {
+    x:box.x+rect.x*box.width, y:box.y+rect.y*box.height,
+    width:rect.width*box.width,height:rect.height*box.height
+  };
+  $('crop').dataset.cropped = String(!!rect);
+}
+$('crop').onclick = e => {
+  const {x,y,width,height} = G.source;
+  const canvas = mk(Math.round(width),Math.round(height));
+  canvas.getContext('2d').drawImage(G.base,x,y,width,height,0,0,canvas.width,canvas.height);
+  openCrop(e.currentTarget,canvas.toDataURL(),G.selection,rect=>{
+    setCrop(rect);
+    setTool('preview');
+    finishFrame();
+  });
+};
 function paintFramed(ctx, source) {
   ctx.fillStyle = `rgb(${P.wall},${P.wall+2},${P.wall+6})`;
   ctx.fillRect(0,0,W,W);
   ctx.save();
   ctx.setTransform(frameMatrix());
+  if (G.crop) {
+    const {x,y,width,height}=G.crop;
+    ctx.beginPath(); ctx.rect(x,y,width,height); ctx.clip();
+  }
   ctx.drawImage(source,0,0,W,W);
   ctx.restore();
 }
@@ -475,32 +510,80 @@ $('zoom').oninput = e => changeFrame({zoom:+e.target.value});
 $('angle').oninput = e => changeFrame({angle:+e.target.value});
 $('recenter').onclick = () => changeFrame(G.initialFrame);
 
-$('file').addEventListener('change', async e => {
-  const file = e.target.files?.[0];
-  if (!file) return;
-  e.target.value = '';
-  const previous = G.mode;
-  openFrame(false);
-  setMode('busy'); setMsg('Reading photo…');
-  let bitmap;
-  try {
-    try { bitmap = await createImageBitmap(file, { imageOrientation:'from-image' }); }
-    catch { bitmap = await createImageBitmap(file); }
+let selection = 0;
+function setSource(bitmap, name) {
     const {width,height} = bitmap;
     const scale = W/Math.max(width,height);
     const base = mk(W,W), ctx = base.getContext('2d',{willReadFrequently:true});
     ctx.fillStyle = '#808080'; ctx.fillRect(0,0,W,W);
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(bitmap,(W-width*scale)/2,(W-height*scale)/2,width*scale,height*scale);
+    G.source = {x:(W-width*scale)/2, y:(W-height*scale)/2, width:width*scale, height:height*scale};
+    setCrop(undefined);
     G.base = base;
     G.baseData = ctx.getImageData(0,0,W,W);
     // Start with a filled square, biased toward the head for tall portraits.
     const zoom = Math.min(290,Math.round(100*Math.max(width,height)/Math.min(width,height)));
     G.initialFrame = {...placement, zoom, dy: height > width ? Math.round((zoom-100)*2) : 0};
     changeFrame(G.initialFrame);
-    $('gold').checked = false;
+
     G.showOrig = false;
     G.rawA = null;
+    for (const button of $('samples').querySelectorAll('button')) {
+      button.setAttribute('aria-pressed', String(name === button.dataset.name));
+    }
+}
+function startEditing(res) {
+  prepareFromML(res);
+  G.undo = []; updateUndoBtn();
+  setTool('preview'); setMode('edit');
+  dirty.subject = dirty.jewel = dirty.final = true;
+  setMsg(G.msg || '');
+  schedule();
+}
+
+// The five sample portraits already have their own matte and landmarks.
+// Loading one never starts the model runtime or reads the user's file.
+async function loadSample(name) {
+  const version = ++selection;
+  openFrame(false);
+  setMode('busy');
+  $('file').disabled = false;
+  for (const button of $('samples').querySelectorAll('button')) button.disabled = false;
+  setMsg('');
+  assetsReady ??= loadAssets();
+  const source = new Image(), map = new Image();
+  source.src = '/defaults/' + name + '.jpg';
+  map.src = 'samples/' + name + '.webp';
+  try {
+    const [data] = await deadline(Promise.all([
+      fetch('samples/' + name + '.json').then(r => r.json()),
+      source.decode(), map.decode(), assetsReady
+    ]),15000);
+    if (selection !== version) return;
+    const canvas = mk(W,W), ctx = canvas.getContext('2d');
+    ctx.drawImage(map,0,0,W,W);
+    setSource(source,name);
+    startEditing({...data, matte:ctx.getImageData(0,0,W,W).data});
+  } catch (error) {
+    if (selection !== version) return;
+    setMode('empty');
+    setMsg('Could not load the sample. Choose another photo or try again.');
+  }
+}
+$('file').addEventListener('change', async e => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  e.target.value = '';
+  ++selection;
+  const previous = G.mode === 'busy' ? 'empty' : G.mode;
+  openFrame(false);
+  setMode('busy'); setMsg('Reading photo…');
+  let bitmap;
+  try {
+    try { bitmap = await createImageBitmap(file, { imageOrientation:'from-image' }); }
+    catch { bitmap = await createImageBitmap(file); }
+    setSource(bitmap, '');
   } catch (err) {
     setMode(previous); setMsg('Could not read that image.'); return;
   } finally {
@@ -523,12 +606,7 @@ async function analyzePhoto() {
     assetsReady ??= loadAssets();
     const [res] = await deadline(Promise.all([runML(G.base),assetsReady]), 90000);
     D.seg = res.tSeg; D.face = res.tFace; D.pose = res.tPose;
-    prepareFromML(res);
-    G.undo = []; updateUndoBtn();
-    setTool('preview'); setMode('edit');
-    dirty.subject = dirty.jewel = dirty.final = true;
-    setMsg(G.msg || '');
-    schedule();
+    startEditing(res);
   } catch (err) {
     MLp?.then(closeModels, () => {});
     MLp = null;
@@ -564,7 +642,7 @@ function buildBodyMask() {              // dilated body mask used to clip chains
   G.bodyMask = bm2;
 }
 
-function prepareFromML(res) {
+function expandMatte(res) {
   // --- person alpha at 1000x1000 (bilinear upscale = natural feather)
   const mc = mk(res.mw, res.mh), mc2 = mc.getContext('2d');
   const id = mc2.createImageData(res.mw, res.mh);
@@ -573,7 +651,10 @@ function prepareFromML(res) {
   const up = mk(W, W), uctx = up.getContext('2d', { willReadFrequently: true });
   uctx.imageSmoothingEnabled = true; uctx.imageSmoothingQuality = 'high';
   uctx.drawImage(mc, 0, 0, W, W);
-  const ud = uctx.getImageData(0, 0, W, W).data;
+  return uctx.getImageData(0, 0, W, W).data;
+}
+function prepareFromML(res) {
+  const ud = res.matte ?? expandMatte(res);
   G.rawA = new Uint8Array(W * W);
   G.clothing=new Uint8Array(W*W);
   for (let i = 0; i < W * W; i++) {G.rawA[i] = ud[i * 4];G.clothing[i]=ud[i*4+1];}
@@ -1155,14 +1236,19 @@ function drawOverlay() {
   const c = vctx; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, W, W);
   if (G.mode !== 'edit' || G.showOrig || G.tool === 'preview') return;
   if (G.tool==='grill' || G.tool==='brush') paintFramed(c,G.base);
+  c.save();
   c.setTransform(frameMatrix());
+  if(G.crop){
+    const {x,y,width,height}=G.crop;
+    c.beginPath(); c.rect(x,y,width,height); c.clip();
+  }
   if(G.tool==='grill'){
     const m=G.manual||G.mouth;
     if(m){
       const gr=drawGrill(rng(99));
       if(gr)c.drawImage(gr.gc,gr.bb.x,gr.bb.y,gr.bb.w,gr.bb.h);
     }
-    return;
+    c.restore(); return;
   }
   if (G.tool === 'brush') {
     ovlx.globalCompositeOperation = 'source-over'; ovlx.clearRect(0, 0, W, W);
@@ -1188,6 +1274,7 @@ function drawOverlay() {
       c.fillStyle = '#fff'; c.font = '700 22px system-ui,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(h.id, x, y + 1);
     }
   }
+  c.restore();
 }
 function handlePoints(e) {
   const pts = [{ id: 'L', p: e.L }, { id: 'R', p: e.R }];
@@ -1310,6 +1397,7 @@ $('br_size').addEventListener('input', e => { G.brush.size = +e.target.value; $(
 /* ---------------- buttons ---------------- */
 $('reset').addEventListener('click', () => {
   Object.assign(P, DEFAULTS);
+  setCrop(undefined);
   changeFrame(G.initialFrame);
   G.undo = [];
   resetMask();
@@ -1354,8 +1442,23 @@ $('download').addEventListener('click', () => {
 })();
 updateDiag();
 const example = new Image();
-example.onload = () => { if (G.mode === 'empty') paintFramed(octx,example); };
+example.onload = () => { if (selection === 1 && G.mode === 'busy') paintFramed(octx,example); };
 example.src = '/examples/preview/agc.png.webp';
+for (const [i,name] of ['smile','portrait','man','studio','wall'].entries()) {
+  const button = document.createElement('button'), img = new Image();
+  button.type = 'button';
+  button.dataset.name = name;
+  button.title = i === 0 ? 'Original sample' : 'Sample photo ' + (i+1);
+  button.setAttribute('aria-label',button.title);
+  button.setAttribute('aria-pressed','false');
+  img.src = '/examples/preview/photo-' + name + '.jpg.webp';
+  img.alt = '';
+  img.draggable = false;
+  button.append(img);
+  button.onclick = () => { if (button.getAttribute('aria-pressed') !== 'true' || G.mode !== 'edit') loadSample(name); };
+  $('samples').append(button);
+}
+loadSample('smile');
 </script>
 </body>
 </html>

@@ -4,7 +4,7 @@ The catalog uses local copies of these [Unsplash](https://unsplash.com/license) 
 
 | File or example | Source |
 | --- | --- |
-| agc.png (processed) | [Portrait](https://images.unsplash.com/photo-1527980965255-d3b416303d12) |
+| smile.jpg and agc.png (processed) | [Portrait](https://images.unsplash.com/photo-1527980965255-d3b416303d12) |
 | city.jpg | [Bridge](https://images.unsplash.com/photo-1518391846015-55a9cc003b25) |
 | crowd.jpg | [Concert](https://images.unsplash.com/photo-1501386761578-eac5c94b800a) |
 | man.jpg | [Portrait](https://images.unsplash.com/photo-1506794778202-cad84cf45f1d) |
@@ -13,7 +13,7 @@ The catalog uses local copies of these [Unsplash](https://unsplash.com/license) 
 | suit.jpg | [Portrait](https://images.unsplash.com/photo-1500648767791-00dcc994a43e) |
 
 
-The font directories include the license for each font. A Great Chaos uses the supplied prototype textures and loads MediaPipe Tasks Vision, its WebAssembly runtime and models on photo selection. Inference happens on the device.
+The font directories include the license for each font. A Great Chaos uses the supplied prototype textures and loads MediaPipe Tasks Vision, its WebAssembly runtime and models when users choose their own photo. The five demo portraits load local landmarks and lossless maps from `public/agc/samples/`. Each map matches the original photo fitted into the 1000 × 1000 analysis canvas. Red stores person confidence and green stores clothing confidence. Regenerate the corresponding map and landmark coordinates if a source photo changes. Inference happens on the device.
 
 ## Studio layers
 
