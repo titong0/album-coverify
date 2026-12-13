@@ -22,7 +22,7 @@ export default defineCover({
   },
   controls: [
     { type: "text", key: "title", label: "Cover title", className: "bg-amber-700" },
-    { type: "image", key: "image", aspect: 475 / 660, size: { min: 0, max: 1, step: 0.1 } },
+    { type: "image", key: "image" },
   ],
   ui: {
     needsTransparentBg: true,

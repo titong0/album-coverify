@@ -1,13 +1,31 @@
 import Head from "next/head";
 import AlbumCardsDisplay from "../components/General/Landing/AlbumCardsDisplay";
-const Index = () => {
+import GuestEditors from "../components/General/Landing/GuestEditors";
+import { catalog } from "../src/covers";
+import { vinyl } from "../components/Editor/vinyl";
+
+export function getStaticProps() {
+  const order = Object.keys(vinyl);
+  const rank = (slug) => (slug in vinyl ? order.indexOf(slug) : order.length);
+  const albums = catalog
+    .map(({ slug, title, author, example }) => ({
+      slug,
+      title,
+      author,
+      example,
+    }))
+    .sort((a, b) => rank(a.slug) - rank(b.slug));
+  return { props: { albums } };
+}
+
+const Index = ({ albums }) => {
   return (
     <>
       <Head>
         <title>Album coverify</title>
         <meta
           name="description"
-          content="Automatically turn your photos into popular album covers. "
+          content="Put your photo on an album cover. Pick a record and edit it for free."
         />
         {/* <!-- Facebook Meta Tags --> */}
         <meta property="og:url" content="https://album-coverify.vercel.app/" />
@@ -15,7 +33,7 @@ const Index = () => {
         <meta property="og:title" content="album cover generator" />
         <meta
           property="og:description"
-          content="Automatically turn your photos into popular album covers. "
+          content="Put your photo on an album cover. Pick a record and edit it for free."
         />{" "}
         <meta
           property="og:image"
@@ -31,7 +49,7 @@ const Index = () => {
         <meta name="twitter:title" content="Album coverify" />
         <meta
           name="twitter:description"
-          content="Automatically turn your photos into popular album covers. "
+          content="Put your photo on an album cover. Pick a record and edit it for free."
         />
         <meta
           name="twitter:image"
@@ -47,14 +65,10 @@ const Index = () => {
         <meta property="og:image:width" content="1920" />
         <meta property="og:image:height" content="1080" />
       </Head>
-      <div className="py-2 min-h-screen w-full landing-bg">
-        <header className="p-3 py-4 sm:pl-12">
-          <h1 className="text-3xl font-bold leading-relaxed">
-            Easily turn your images into album covers
-          </h1>
-          <h2>No photo editing knowledge required</h2>
-        </header>
-        <AlbumCardsDisplay />
+      <div className="landing-bg">
+        <h1 className="sr-only">Turn your photo into an album cover</h1>
+        <AlbumCardsDisplay albums={albums} />
+        <GuestEditors />
       </div>
     </>
   );

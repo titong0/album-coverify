@@ -20,6 +20,7 @@ const RangeInput: React.FC<RangeInputProps> = ({
     <div className={`flex flex-col mt-2 ${className ?? ""}`}>
       <label htmlFor={name || "range"}>{label}</label>
       <input
+        id={name || "range"}
         name={name || "range"}
         type="range"
         className="sm:w-2/3 mt-2"

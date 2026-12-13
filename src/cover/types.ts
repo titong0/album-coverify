@@ -21,6 +21,8 @@ export interface CanvasLike {
  * blob:/data: URLs in the browser, or file paths / data URLs in Node.
  */
 export interface Platform {
+  /** Low-cost preview while adjusting a control. Never used for export. */
+  draft?: boolean;
   loadImage(src: string): Promise<LoadedImage>;
   /** Make `family` usable in `ctx.font`. `file` lives in public/fonts. */
   loadFont(family: string, file: string): Promise<void>;
@@ -60,8 +62,21 @@ export type CanvasFilter =
   | "saturate"
   | "sepia";
 
-/** A user image with optional placement controls (all optional). */
+/** Optional measurements in the source photo, before framing. */
+export type PortraitData = {
+  /** Source pixels. Red holds clothing likelihood, alpha holds the silhouette. */
+  mask?: string;
+  face?: { x: number; y: number; span: number; roll: number; yaw: number };
+  box?: { x: number; y: number; w: number; h: number };
+};
+
+export type PhotoFrame = { dx: number; dy: number; zoom: number; angle: number };
+
 export type ImageParam = {
+  frame?: PhotoFrame;
+  /** Preserve an upload's proportions inside a fixed photo window. */
+  fit?: "cover";
+  portrait?: PortraitData;
   src: string;
   /** Scale factor relative to the cover's base size for this slot. */
   size?: number;

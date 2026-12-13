@@ -15,7 +15,7 @@ export default defineCover({
   async draw(d, p) {
     d.colorBg(IGOR_PINK);
     await d.withFilters({ grayscale: 1, contrast: "180%" }, () =>
-      d.drawFixedImage(p.image.src, { x: 75, y: 75 }, { width: 850, height: 850 })
+      d.drawFixedImage(p.image, { x: 75, y: 75 }, { width: 850, height: 850 })
     );
     const text = { textAlign: "center", font: "18px monospace" } as const;
     d.drawText("ALL SONGS WRITTEN, PRODUCED AND ARRANGED BY", { x: 500, y: 970 }, text);
@@ -23,7 +23,7 @@ export default defineCover({
   },
   controls: [
     { type: "text", key: "author", label: "Credited author", className: "bg-pink-300" },
-    { type: "image", key: "image", aspect: 1 },
+    { type: "image", key: "image" },
   ],
   ui: {
     needsTransparentBg: true,

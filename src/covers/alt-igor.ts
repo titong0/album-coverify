@@ -16,7 +16,7 @@ export default defineCover({
   async draw(d, p) {
     d.colorBg(IGOR_PINK);
     await d.withFilters({ grayscale: 1, contrast: "180%" }, () =>
-      d.drawFixedImage(p.image.src, { x: 260, y: 194 }, { width: 510, height: 510 })
+      d.drawFixedImage(p.image, { x: 260, y: 194 }, { width: 510, height: 510 })
     );
     d.drawText(p.title, { x: 500, y: 800 }, { fillStyle: "#222", font: "80px IGOR", textAlign: "center" });
     d.drawText(p.credits, { x: 500, y: 850 }, { fillStyle: "#222", font: "23px monospace", textAlign: "center" });
@@ -24,7 +24,7 @@ export default defineCover({
   controls: [
     { type: "text", key: "title", label: "Title text", maxLength: 24, className: "bg-pink-300" },
     { type: "text", key: "credits", label: "Credits text", maxLength: 80, className: "bg-pink-300" },
-    { type: "image", key: "image", aspect: 1 },
+    { type: "image", key: "image" },
   ],
   ui: {
     heading: "IGOR",

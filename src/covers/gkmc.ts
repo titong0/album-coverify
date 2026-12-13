@@ -19,7 +19,7 @@ export default defineCover({
     const at = { x: 40, y: 42 };
     const box = { width: 920, height: 790 };
     await d.withFilters({ contrast: "120%", saturate: "50%" }, () =>
-      d.drawFixedImage(p.image.src, at, box)
+      d.drawFixedImage(p.image, at, box)
     );
     d.drawRect(at, box, `rgba(90, 150, 90, ${p.greenTint})`);
     for (const rect of p.rects) {
@@ -27,12 +27,11 @@ export default defineCover({
     }
   },
   controls: [
-    { type: "image", key: "image", aspect: 920 / 720 },
-    { type: "range", key: "greenTint", label: "green tint intensity", min: 0, max: 0.9, step: 0.05 },
+    { type: "image", key: "image" },
     {
       type: "rects",
       key: "rects",
-      label: "Eye rectangles",
+      label: "Eye bars",
       ...RECT,
       anchor: { x: 65, y: 12 },
       initial: { x: 200, y: 200 },

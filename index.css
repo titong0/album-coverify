@@ -3,9 +3,7 @@
 @tailwind utilities;
 
 body {
-  background-image: url("/assets/endless-clouds.svg");
-  background-color: rgb(226, 226, 226);
-  background-size: 20vw;
+  background: #d1cec6;
 }
 
 .disabled-effect {
@@ -18,4 +16,10 @@ body {
     #333 5px,
     #333 25px
   );
+}
+
+.landing-bg {
+  color: #242321;
+  background: #d1cec6;
+  padding-bottom: 1px;
 }

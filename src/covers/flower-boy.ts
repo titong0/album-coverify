@@ -17,7 +17,7 @@ export default defineCover({
       { justify: "center", align: "bottom" }
     );
   },
-  controls: [{ type: "image", key: "image", aspect: 800 / 1100, size: { min: 0, max: 1, step: 0.1 } }],
+  controls: [{ type: "image", key: "image" }],
   ui: {
     needsTransparentBg: true,
     fileName: () => "flower-boy",

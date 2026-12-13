@@ -1,7 +1,7 @@
+import StudioEditor from "../../components/Editor/Studio";
 import { GetStaticPaths, GetStaticProps } from "next";
 import CoverEditor from "../../components/Editor/CoverEditor";
 import CustomHead from "../../components/General/Landing/CustomHead";
-import RemoveBgAlert from "../../components/General/Landing/RemoveBgAlert";
 import { COVERS, getCover } from "../../src/covers";
 
 type Props = { slug: string };
@@ -9,15 +9,11 @@ type Props = { slug: string };
 const EditorPage = ({ slug }: Props) => {
   // Definitions hold functions, so only the slug crosses getStaticProps.
   const cover = getCover(slug)!;
+  const Editor = cover.ui.studio ? StudioEditor : CoverEditor;
   return (
     <>
       <CustomHead name={cover.title} slug={cover.slug} example={cover.example} />
-      <div className="bg-zinc-300">
-        <h1 className="p-12 text-4xl text-center">{cover.ui.heading ?? cover.title}</h1>
-        {cover.ui.needsTransparentBg && <RemoveBgAlert />}
-        {/* key: fresh editor state when navigating between covers */}
-        <CoverEditor key={cover.slug} cover={cover} />
-      </div>
+      <Editor key={cover.slug} cover={cover} />
     </>
   );
 };
@@ -28,7 +24,9 @@ export const getStaticPaths: GetStaticPaths = () => ({
 });
 
 export const getStaticProps: GetStaticProps<Props> = ({ params }) => ({
-  props: { slug: String(params?.slug) },
+  props: {
+    slug: String(params?.slug),
+  },
 });
 
 export default EditorPage;

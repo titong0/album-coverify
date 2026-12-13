@@ -1,0 +1,1311 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>A Great Chaos</title>
+<link rel="stylesheet" href="/deck.css">
+<style>
+  * { box-sizing:border-box; }
+  body.deck-editor { margin:0; min-height:100dvh; --disc-color:#9088c3; }
+  #wrap { width:min(80%, max(320px, 100svh - 253px)); }
+  @media(max-width:760px){ #wrap{width:min(81%,38svh)} }
+  #wrap canvas { position:absolute; inset:0; }
+  #ov { touch-action:none; cursor:grab; }
+  #msg:not(:empty),#diag { padding:10px 0; overflow-wrap:anywhere; font-size:14px; }
+  .bar,.seg { display:flex; align-items:center; gap:8px; margin:14px 0; }
+  .bar { flex-wrap:wrap; }
+  .grow,.seg button { flex:1; }
+  .deck-editor .seg { background:#343330; padding:8px; border-radius:9px; box-shadow:inset 0 2px 5px black,0 1px #fffa; }
+  .deck-editor .seg button { font-size:13px; padding:6px 3px; }
+  .deck-editor .seg button:not(.on) { background:linear-gradient(#64625f,#4a4946); color:white; border-color:#282725; box-shadow:inset 0 1px #fff4,0 2px #151513; }
+  .deck-editor .pri { position:relative; overflow:hidden; min-height:46px; background:var(--orange-key); border-color:#a33615; }
+  #file { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; }
+  fieldset { border:0; padding:0; min-width:0; margin:18px 0; }
+  legend { font:bold 12px monospace; letter-spacing:.12em; text-transform:uppercase; margin-bottom:8px; }
+  .row { display:grid; grid-template-columns:1fr auto; align-items:center; gap:4px; margin:12px 0; font-size:14px; font-weight:570; }
+  .row input { grid-column:1/-1; }
+  .chk { display:flex; align-items:center; gap:8px; min-height:40px; font-size:14px; }
+  .chk input { width:20px; height:20px; margin:0; }
+  .chips { display:flex; gap:14px; flex-wrap:wrap; }
+  .hint,.note { font-size:14px; color:var(--dim); margin:10px 0 16px; line-height:1.45; }
+  .note { border-top:1px solid var(--line); padding-top:14px; font-size:13px; }
+  #compare.on { background:#282725; color:white; }
+  @media(max-width:400px) { .seg,.bar { gap:5px; } .deck-editor .bar button { padding:6px 4px; } }
+</style>
+</head>
+<body class="deck-editor">
+<div class="deck-body">
+<header class="deck-title">
+  <div><span>Ken Carson</span><h1>A Great Chaos</h1></div>
+  <button id="download" class="deck-save" hidden>↓ Save PNG</button>
+</header>
+<div class="deck-stage" id="stage">
+  <div class="platter">
+    <div class="artwork" id="wrap">
+      <canvas id="out" width="1000" height="1000"></canvas>
+      <canvas id="ov" width="1000" height="1000" tabindex="0" aria-label="Move photo with drag or arrow keys"></canvas>
+    </div>
+  </div>
+  <div role="status" id="msg"></div>
+  <div hidden id="diag">Loading models…</div>
+</div>
+<main class="deck-panel">
+  <div class="photo-controls">
+    <div class="photo-row">
+      <label class="deck-key pri">Choose photo<input id="file" type="file" accept="image/*"></label>
+      <button type="button" class="frame-key" id="frameKey" aria-expanded="false" aria-controls="frameTray">
+        <svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true"><path d="M6 2v14q0 2 2 2h14M2 6h14q2 0 2 2v14"/></svg>
+        Frame <span class="frame-switch" aria-hidden="true"></span>
+      </button>
+    </div>
+    <div class="frame-tray" id="frameTray" aria-hidden="true">
+      <div>
+        <fieldset disabled aria-label="Frame photo">
+          <label class="frame-slider"><span>Zoom<output id="zoomOut">100%</output></span>
+            <input type="range" aria-label="Zoom" id="zoom" min="25" max="290" value="100">
+          </label>
+          <label class="frame-slider"><span>Rotation<output id="angleOut">0°</output></span>
+            <input type="range" aria-label="Rotation" id="angle" min="-180" max="180" value="0">
+          </label>
+          <button id="recenter">↺ Recenter photo</button>
+        </fieldset>
+      </div>
+    </div>
+  </div>
+  <div id="intro">
+    <p class="hint">Use a close-up with your teeth showing. Drag your photo to position it.</p>
+    <p class="note">Your photo stays on this device. The first edit downloads the face and body models.</p>
+  </div>
+  <button id="retry" hidden>Retry</button>
+  <section id="editbox" hidden>
+    <div class="bar">
+      <button id="compare" class="grow">Hold original</button>
+      <button id="reset" class="grow">Reset</button>
+    </div>
+    <div class="seg" id="toolseg">
+      <button id="tool_preview" aria-pressed="false">Cover</button>
+      <button id="tool_grill" aria-pressed="false">Grillz</button>
+      <button id="tool_move" class="on" aria-pressed="true">Chains</button>
+      <button id="tool_brush" aria-pressed="false">Brush</button>
+    </div>
+    <div id="grillbox" hidden>
+      <div class="hint">Draw a line from one corner of the smile to the other. Tap Cover to check the fit.</div>
+      <div class="row"><label for="height">Cap height</label><output id="heightOut">18%</output>
+        <input type="range" id="height" min="5" max="38" value="18" disabled></div>
+      <div class="bar"><button class="grow" id="teethAuto">Auto fit</button><label class="chk grow"><input id="gold" type="checkbox">Gold</label></div>
+    </div>
+    <div id="movebox">
+      <div class="hint">Drag L and R to your neck. Move C and T to set each chain’s length.</div>
+      <div class="bar"><button id="autoplace" class="grow">Auto-place chain</button></div>
+    </div>
+    <div id="brushbox" hidden>
+      <div class="hint">Red marks the parts of the photo you’ll keep.</div>
+      <div class="seg"><button id="br_erase" class="on">Erase</button><button id="br_restore">Restore</button></div>
+      <div class="row"><label for="br_size">Brush size</label><output id="o_br_size">50</output>
+        <input type="range" id="br_size" min="8" max="160" step="1" value="50"></div>
+      <div class="bar"><button id="br_undo" class="grow" disabled>Undo</button><button id="br_reset" class="grow">Reset mask</button></div>
+    </div>
+    <div id="controls"></div>
+
+
+  </section>
+</main>
+</div>
+
+<script type="module">
+import {frameGesture, placement} from "../frame.js";
+/* ============================================================
+   A Great Chaos — everything runs on-device.
+   ML: MediaPipe Tasks Vision (pinned), models from storage.googleapis.com
+   Jewelry: AI-generated texture strips (assets/*.webp) bent along a catenary through 3 handles.
+   ============================================================ */
+const W = 1000;                 // working resolution
+let SS = 2;                     // jewelry supersampling (drops to 1 while a jewelry slider is being dragged)
+const MP_VER = '0.10.14';
+const MP_BASE = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MP_VER}`;
+const SEG_URL  = 'https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_multiclass_256x256/float32/1/selfie_multiclass_256x256.tflite';
+const FACE_URL = 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
+const POSE_URL = 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task';
+
+const $ = id => document.getElementById(id);
+const clamp = (x, a = 0, b = 1) => x < a ? a : x > b ? b : x;
+const lerp = (a, b, t) => a + (b - a) * t;
+const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
+const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+const rng = seed => () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+
+/* ---------------- parameters / controls ---------------- */
+const CONTROLS = [
+  { tool: 'preview' },
+  { k: 'dark',  label: 'Darkness',        min: 0,  max: 100, step: 1,  def: 65,  lvl: 'subject', fmt: v => v + '%' },
+  { tool: 'grill' },
+  { k: 'grill', label: 'Shine', min: 0, max: 200, step: 1, def: 91, lvl: 'jewel', fmt: v => v + '%' },
+  { tool: 'move' },
+  { chips: [ { k: 'cuban', label: 'Cuban', def: true }, { k: 'tennis', label: 'Tennis', def: true }, { k: 'cross', label: 'Cross', def: true } ], lvl: 'jewel' },
+  { k: 'csize', label: 'Chain size',  min: 50, max: 220, step: 1, def: 100, lvl: 'jewel', fmt: v => v + '%' },
+
+];
+const P = {gamt:56, wall:112, choke:50, drop:50, clip:true, glow:28, fringe:1, gsize:2.1, lofi:25};
+CONTROLS.forEach(c => {
+  if (c.chips) c.chips.forEach(ch => { P[ch.k] = ch.def; });
+  else if (c.k) { P[c.k] = c.def; }
+});
+const DEFAULTS = { ...P };
+
+/* ---------------- state ---------------- */
+const out = $('out'), ov = $('ov');
+const octx = out.getContext('2d', { willReadFrequently: true });
+const vctx = ov.getContext('2d');
+const G = {
+  mode: 'empty', // empty | busy | edit | failed
+  tool: 'preview',
+  frame: {...placement}, initialFrame: {...placement},
+  base: null, baseData: null, // full photo fitted to the analysis canvas
+  rawA: null, segA: null, bodyMask: null,
+  lm: null, face: null, pose: null,
+  mouth: null, hand: null, nw: 200,
+  Sbuf: null, Jbuf: null, Gbuf: null, work: null,
+  noise: { size: 0, buf: null, norm: 1 },
+  showOrig: false,
+  brush: { mode: 'erase', size: 50, down: false, last: null, x: 0, y: 0, hover: false },
+  undo: [],
+};
+const D = { delegate: '–', load: null, seg: null, face: null, pose: null, render: null, jewel: null, extra: '', place: '' };
+
+
+/* ---------------- UI build ---------------- */
+function buildControls() {
+  const root = $('controls');
+  let fs = null;
+  CONTROLS.forEach(c => {
+    if (c.tool) {
+      fs = document.createElement('fieldset');
+      fs.dataset.tool = c.tool;
+      root.appendChild(fs);
+      return;
+    }
+    if (c.chips) {
+      const d = document.createElement('div'); d.className = 'chips';
+      c.chips.forEach(ch => {
+        const l = document.createElement('label'); l.className = 'chk';
+        l.innerHTML = `<input type="checkbox" id="c_${ch.k}" ${ch.def ? 'checked' : ''}> ${ch.label}`;
+        l.firstChild.addEventListener('input', e => { P[ch.k] = e.target.checked; invalidate(c.lvl); });
+        d.appendChild(l);
+      });
+      fs.appendChild(d); return;
+    }
+    const r = document.createElement('div'); r.className = 'row';
+    r.innerHTML = `<label for="c_${c.k}">${c.label}</label><output id="o_${c.k}">${c.fmt(c.def)}</output>
+      <input type="range" id="c_${c.k}" min="${c.min}" max="${c.max}" step="${c.step}" value="${c.def}">`;
+    r.querySelector('input').addEventListener('input', e => {
+      P[c.k] = +e.target.value; $('o_' + c.k).textContent = c.fmt(P[c.k]); invalidate(c.lvl);
+    });
+    fs.appendChild(r);
+  });
+}
+buildControls();
+function syncControls() {
+  CONTROLS.forEach(c => {
+    const set = (k, fmt) => { const el = $('c_' + k); if (!el) return; if (el.type === 'checkbox') el.checked = !!P[k]; else { el.value = P[k]; if (fmt) $('o_' + k).textContent = fmt(P[k]); } };
+    if (c.chips) c.chips.forEach(ch => set(ch.k)); else if (c.k) set(c.k, c.fmt);
+  });
+}
+function setMsg(t) { $('msg').textContent = t || ''; }
+function updateDiag() {
+  const f = v => v == null ? '–' : (v < 10 ? v.toFixed(1) : Math.round(v)) + ' ms';
+  $('diag').textContent = `delegate ${D.delegate} · models ${f(D.load)} · segment ${f(D.seg)} · face ${f(D.face)} · pose ${f(D.pose)} · jewelry ${f(D.jewel)} · render ${f(D.render)}${D.extra ? ' · ' + D.extra : ''}${D.place ? ' · ' + D.place : ''}`;
+}
+function setMode(m) {
+  G.mode = m;
+  $('intro').hidden = m !== 'empty';
+  $('file').disabled = m === 'busy';
+  $('retry').hidden = m !== 'failed';
+  $('frameKey').disabled = m === 'busy' || m === 'failed';
+  $('editbox').hidden = m !== 'edit';
+  $('download').hidden = m !== 'edit';
+  ovDirty(); updateCursor();
+}
+function setTool(t) {
+  G.tool = t;
+  if (t !== 'preview') openFrame(false);
+  for (const tool of ['grill', 'move', 'brush', 'preview']) {
+    const button = $('tool_' + tool);
+    button.classList.toggle('on', t === tool);
+    button.setAttribute('aria-pressed', String(t === tool));
+  }
+  for (const group of $('controls').children) group.hidden = group.dataset.tool !== t;
+  $('grillbox').hidden=t!=='grill';
+  $('movebox').hidden = t !== 'move'; $('brushbox').hidden = t !== 'brush';
+
+  ovDirty(); updateCursor();
+}
+function updateCursor() {
+  ov.style.touchAction = 'none';
+  ov.style.cursor = 'grab';
+  if (G.mode === 'edit' && (G.tool === 'brush'||G.tool==='grill')) ov.style.cursor = 'crosshair';
+}
+$('tool_grill').addEventListener('click',()=>setTool('grill'));
+$('tool_move').addEventListener('click', () => setTool('move'));
+$('tool_brush').addEventListener('click', () => setTool('brush'));
+$('tool_preview').addEventListener('click', () => setTool('preview'));
+
+/* ---------------- ML loading ---------------- */
+let MLp = null, ML = null;
+function useSoftwareDelegate() {
+  if (new URLSearchParams(location.search).get('cpu') === '1') return true;
+  const gl = mk(1, 1).getContext('webgl2');
+  if (!gl) return true;
+  const info = gl.getExtension('WEBGL_debug_renderer_info');
+  const renderer = info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : '';
+  gl.getExtension('WEBGL_lose_context')?.loseContext();
+  // Software WebGL can stall synchronous MediaPipe inference.
+  return /swiftshader|llvmpipe|softpipe|software rasterizer/i.test(renderer);
+}
+function loadML() {
+  if (MLp) return MLp;
+  MLp = (async () => {
+    const t0 = performance.now();
+    let base = MP_BASE;
+    const mp = await import(`${base}/vision_bundle.mjs`).catch(() => {
+      base = `https://unpkg.com/@mediapipe/tasks-vision@${MP_VER}`;
+      return import(`${base}/vision_bundle.mjs`);
+    });
+    const fileset = await mp.FilesetResolver.forVisionTasks(`${base}/wasm`);
+    const useCPU = useSoftwareDelegate();
+    async function make(delegate) {
+      const seg = await mp.ImageSegmenter.createFromOptions(fileset, {
+        baseOptions: { modelAssetPath: SEG_URL, delegate }, runningMode: 'IMAGE',
+        outputConfidenceMasks: true, outputCategoryMask: false });
+      const face = await mp.FaceLandmarker.createFromOptions(fileset, {
+        baseOptions: { modelAssetPath: FACE_URL, delegate }, runningMode: 'IMAGE', numFaces: 1 });
+      let pose = null;                                   // optional: chain placement falls back to the face if this fails
+      try { pose = await mp.PoseLandmarker.createFromOptions(fileset, { baseOptions: { modelAssetPath: POSE_URL, delegate }, runningMode: 'IMAGE', numPoses: 1 }); }
+      catch (e) { console.warn('Pose model unavailable, using face heuristic:', e); }
+      return { seg, face, pose, delegate };
+    }
+    let m;
+    if (useCPU) m = await make('CPU');
+    else { try { m = await make('GPU'); } catch (e) { console.warn('GPU delegate failed, using CPU:', e); m = await make('CPU'); } }
+    ML = { mp, make, ...m };
+    D.delegate = m.delegate; D.load = performance.now() - t0; updateDiag();
+    return ML;
+  })();
+  MLp.catch(e => {
+    MLp = null;
+    console.error(e);
+    $('diag').textContent = 'Model load failed: ' + (e && e.message || e);
+  });
+  return MLp;
+}
+
+async function runML(canvas) {
+  await loadML();
+  const attempt = () => {
+    const t0 = performance.now();
+    const sr = ML.seg.segment(canvas);
+    const labels = ML.seg.getLabels ? ML.seg.getLabels() : [];
+    const masks = sr.confidenceMasks;
+    let bgi = labels.indexOf('background'); if (bgi < 0) bgi = 0;
+    let person, mw, mh;
+    if (masks.length === 1 && labels.length <= 1) {           // binary selfie_segmenter: single mask
+      person = masks[0].getAsFloat32Array().slice(); mw = masks[0].width; mh = masks[0].height;
+    } else {
+      const bg = masks[bgi].getAsFloat32Array(); mw = masks[bgi].width; mh = masks[bgi].height;
+      person = new Float32Array(bg.length); for (let i = 0; i < bg.length; i++) person[i] = 1 - bg[i];
+    }
+    const fabric=masks[4]?.getAsFloat32Array().slice();
+    sr.close && sr.close();
+    const t1 = performance.now();
+    const fr = ML.face.detect(canvas);
+    const t2 = performance.now();
+    let pose = null;
+    if (ML.pose) { try { const pr = ML.pose.detect(canvas); pose = pr.landmarks && pr.landmarks[0] || null; } catch (e) { console.warn('pose failed', e); } }
+    const t3 = performance.now();
+    return { person, fabric, mw, mh, lm: fr.faceLandmarks && fr.faceLandmarks[0] || null, pose, tSeg: t1 - t0, tFace: t2 - t1, tPose: t3 - t2 };
+  };
+  try { return attempt(); }
+  catch (e) {
+    if (ML.delegate === 'GPU') {
+      console.warn('GPU inference failed, retrying on CPU:', e);
+      const m = await ML.make('CPU'); Object.assign(ML, m); D.delegate = 'CPU (GPU failed)';
+      return attempt();
+    }
+    throw e;
+  }
+}
+
+/* ---------------- assets (textures made once with AI; procedural fallbacks if they fail to load) ---------------- */
+const ASSET = { cuban: null, tennis: null, cross: null, grill: null, fell: [] };
+let assetsReady;
+async function loadAssets() {
+  const load = async (name, file) => {
+    try {
+      const im = new Image(); im.decoding = 'async'; im.src = 'assets/' + file;
+      await im.decode(); ASSET[name] = im;
+    } catch (e) { console.warn('asset failed, using procedural fallback:', file); ASSET.fell.push(name); }
+  };
+  await Promise.all([['cuban', 'chain_cuban.webp'], ['tennis', 'chain_tennis.webp'], ['cross', 'cross.webp'], ['grill', 'grill.webp']].map(([n, f]) => load(n, f)));
+  // procedural fallbacks (the old look, reduced to strips) only when an asset is missing
+  if (!ASSET.cuban) ASSET.cuban = fallbackCuban();
+  if (!ASSET.tennis) ASSET.tennis = fallbackTennis();
+  if (!ASSET.cross) ASSET.cross = fallbackCross();
+  if (!ASSET.grill) ASSET.grill = fallbackGrill();
+  ASSET.ok = !ASSET.fell.length;
+
+  if (ASSET.fell.length) D.extra = 'assets missing: ' + ASSET.fell.join(',');
+  return ASSET;
+}
+
+const sprites = {};
+function stoneSprite(kind) {
+  if (sprites[kind]) return sprites[kind];
+  const s = 48, c = mk(s, s), x = c.getContext('2d');
+  const g = x.createRadialGradient(s * .5, s * .5, 0, s * .5, s * .5, s * .5);
+  if (kind === 'pave') {
+    g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(.38, 'rgba(250,252,255,1)'); g.addColorStop(.62, 'rgba(188,194,208,1)');
+    g.addColorStop(.82, 'rgba(86,90,102,1)'); g.addColorStop(1, 'rgba(30,32,40,0)');
+  } else {
+    g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(.5, 'rgba(255,255,255,1)'); g.addColorStop(.7, 'rgba(206,212,226,1)');
+    g.addColorStop(.88, 'rgba(96,100,114,1)'); g.addColorStop(1, 'rgba(30,32,40,0)');
+  }
+  x.fillStyle = g; x.fillRect(0, 0, s, s);
+  const h = x.createRadialGradient(s * .4, s * .38, 0, s * .4, s * .38, s * .2);
+  h.addColorStop(0, 'rgba(255,255,255,1)'); h.addColorStop(1, 'rgba(255,255,255,0)');
+  x.fillStyle = h; x.fillRect(0, 0, s, s);
+  return sprites[kind] = c;
+}
+function stone(c, kind, x, y, r, a) { c.globalAlpha = a; c.drawImage(stoneSprite(kind), x - r, y - r, r * 2, r * 2); c.globalAlpha = 1; }
+function stadium(c, L, Wd) { const r = Wd / 2, h = Math.max(0, L / 2 - r); c.moveTo(-h, -r); c.lineTo(h, -r); c.arc(h, 0, r, -Math.PI / 2, Math.PI / 2); c.lineTo(-h, r); c.arc(-h, 0, r, Math.PI / 2, Math.PI * 1.5); c.closePath(); }
+function fallbackCuban() {
+  const R = rng(7), h = 120, n = 6, pitch = 100, cv = mk(n * pitch, h), c = cv.getContext('2d');
+  for (let pass = 0; pass < 2; pass++) for (let i = 0; i < n; i++) {
+    if (i % 2 !== pass) continue;
+    c.save(); c.translate((i + .5) * pitch, h / 2); c.rotate(i % 2 ? .3 : -.3);
+    const g = c.createLinearGradient(0, -45, 0, 45); g.addColorStop(0, '#555a66'); g.addColorStop(.3, '#eef0f6'); g.addColorStop(.65, '#aeb3c0'); g.addColorStop(1, '#4a4e5a');
+    c.beginPath(); stadium(c, 150, 90); stadium(c, 90, 36); c.fillStyle = g; c.fill('evenodd');
+    c.save(); c.beginPath(); stadium(c, 150, 90); stadium(c, 90, 36); c.clip('evenodd');
+    for (let k = 0; k < 90; k++) stone(c, 'pave', (R() - .5) * 150, (R() - .5) * 90, 8, .8);
+    c.restore(); c.restore();
+  }
+  return cv;
+}
+function fallbackTennis() {
+  const R = rng(8), cv = mk(480, 60), c = cv.getContext('2d');
+  c.strokeStyle = 'rgb(130,134,146)'; c.lineWidth = 4; c.beginPath(); c.moveTo(0, 30); c.lineTo(480, 30); c.stroke();
+  for (let i = 0; i < 16; i++) stone(c, 'tennis', (i + .5) * 30, 30, 17, .85 + .15 * R());
+  return cv;
+}
+function fallbackCross() {
+  const cv = mk(160, 320), c = cv.getContext('2d'), R = rng(9);
+  const rects = [[60, 30, 40, 280], [20, 90, 120, 40]];
+  c.fillStyle = '#c9ccd6'; rects.forEach(r => c.fillRect(...r));
+  rects.forEach(([x, y, w, h]) => { for (let k = 0; k < w * h / 80; k++) stone(c, 'pave', x + R() * w, y + R() * h, 7, .8); });
+  c.strokeStyle = '#c9ccd6'; c.lineWidth = 8; c.beginPath(); c.arc(80, 18, 12, 0, 7); c.stroke();
+  return cv;
+}
+function fallbackGrill() {
+  const R = rng(10), cv = mk(800, 160), c = cv.getContext('2d');
+  c.fillStyle = '#aab0bc'; c.fillRect(0, 0, 800, 160);
+  for (let y = 8; y < 160; y += 14) for (let x = 8 + ((y / 14 | 0) & 1) * 7; x < 800; x += 14) stone(c, 'pave', x, y, 8, .75 + .25 * R());
+  c.strokeStyle = 'rgba(0,0,0,.6)'; c.lineWidth = 3; for (let x = 0; x < 800; x += 66) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, 160); c.stroke(); }
+  return cv;
+}
+
+/* Analyze the whole photo once. The same transform frames the composite,
+   jewelry guides and brush, so moving the photo never discards hand edits. */
+const gesture = frameGesture();
+function frameMatrix() {
+  const {dx,dy,zoom,angle} = G.frame;
+  return new DOMMatrix().translate(W/2+dx,W/2+dy).rotate(angle).scale(zoom/100).translate(-W/2,-W/2);
+}
+function paintFramed(ctx, source) {
+  ctx.fillStyle = `rgb(${P.wall},${P.wall+2},${P.wall+6})`;
+  ctx.fillRect(0,0,W,W);
+  ctx.save();
+  ctx.setTransform(frameMatrix());
+  ctx.drawImage(source,0,0,W,W);
+  ctx.restore();
+}
+function openFrame(open) {
+  if (open && G.tool !== 'preview') setTool('preview');
+  $('frameKey').setAttribute('aria-expanded', String(open));
+  $('frameTray').setAttribute('aria-hidden', String(!open));
+  $('frameTray').querySelector('fieldset').disabled = !open;
+}
+function changeFrame(patch) {
+  Object.assign(G.frame, patch);
+  for (const key of ['zoom','angle']) {
+    $(key).value = G.frame[key];
+    $(key+'Out').textContent = G.frame[key] + (key === 'zoom' ? '%' : '°');
+  }
+  if (G.mode === 'empty' && example.naturalWidth) paintFramed(octx,example);
+  if (G.mode === 'edit') { dirty.frame = true; ovDirty(); }
+}
+$('frameKey').onclick = () => openFrame($('frameKey').getAttribute('aria-expanded') !== 'true');
+$('frameTray').parentElement.onkeydown = e => {
+  if (e.key === 'Escape') { openFrame(false); $('frameKey').focus(); }
+};
+$('zoom').oninput = e => changeFrame({zoom:+e.target.value});
+$('angle').oninput = e => changeFrame({angle:+e.target.value});
+$('recenter').onclick = () => changeFrame(G.initialFrame);
+
+$('file').addEventListener('change', async e => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  e.target.value = '';
+  const previous = G.mode;
+  openFrame(false);
+  setMode('busy'); setMsg('Reading photo…');
+  let bitmap;
+  try {
+    try { bitmap = await createImageBitmap(file, { imageOrientation:'from-image' }); }
+    catch { bitmap = await createImageBitmap(file); }
+    const {width,height} = bitmap;
+    const scale = W/Math.max(width,height);
+    const base = mk(W,W), ctx = base.getContext('2d',{willReadFrequently:true});
+    ctx.fillStyle = '#808080'; ctx.fillRect(0,0,W,W);
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(bitmap,(W-width*scale)/2,(W-height*scale)/2,width*scale,height*scale);
+    G.base = base;
+    G.baseData = ctx.getImageData(0,0,W,W);
+    // Start with a filled square, biased toward the head for tall portraits.
+    const zoom = Math.min(290,Math.round(100*Math.max(width,height)/Math.min(width,height)));
+    G.initialFrame = {...placement, zoom, dy: height > width ? Math.round((zoom-100)*2) : 0};
+    changeFrame(G.initialFrame);
+    $('gold').checked = false;
+    G.showOrig = false;
+    G.rawA = null;
+  } catch (err) {
+    setMode(previous); setMsg('Could not read that image.'); return;
+  } finally {
+    bitmap?.close();
+  }
+  await analyzePhoto();
+});
+async function analyzePhoto() {
+  setMode('busy'); setMsg('Finding your face and shoulders…');
+  paintFramed(octx,G.base);
+  try {
+    assetsReady ??= loadAssets();
+    const [res] = await Promise.all([runML(G.base),assetsReady]);
+    D.seg = res.tSeg; D.face = res.tFace; D.pose = res.tPose;
+    prepareFromML(res);
+    G.undo = []; updateUndoBtn();
+    setTool('preview'); setMode('edit');
+    dirty.subject = dirty.jewel = dirty.final = true;
+    setMsg(G.msg || '');
+    schedule();
+  } catch (err) {
+    console.warn('Photo analysis failed',err);
+    setMode('failed'); setMsg('Couldn’t analyze the photo. Check your connection and retry.');
+  }
+  updateDiag();
+}
+$('retry').onclick = analyzePhoto;
+
+/* ---------------- ML → cached assets ---------------- */
+const FACE_OVAL = [10,338,297,332,284,251,389,356,454,323,361,288,397,365,379,378,400,377,152,148,176,149,150,136,172,58,132,93,234,127,162,21,54,103,67,109];
+const LIP_UP = [78,191,80,81,82,13,312,311,310,415,308];
+const LIP_LO = [308,324,318,402,317,14,87,178,88,95,78];
+
+/* subject mask: canvas `mcv` (white, alpha = mask) is the editable truth, rawA mirrors it for the subject pass */
+const mcv = mk(W, W), mctx = mcv.getContext('2d', { willReadFrequently: true });
+const ovl = mk(W, W), ovlx = ovl.getContext('2d');
+function mcvFromRawA() {
+  const id = mctx.createImageData(W, W), d = id.data, A = G.rawA;
+  for (let i = 0, j = 0; i < A.length; i++, j += 4) { d[j] = d[j + 1] = d[j + 2] = 255; d[j + 3] = A[i]; }
+  mctx.putImageData(id, 0, 0);
+}
+function rawAFromMcv() { const d = mctx.getImageData(0, 0, W, W).data; for (let i = 0; i < G.rawA.length; i++) G.rawA[i] = d[i * 4 + 3]; }
+function buildBodyMask() {              // dilated body mask used to clip chains
+  const bm = mk(W, W), bctx = bm.getContext('2d');
+  const bid = bctx.createImageData(W, W);
+  for (let i = 0; i < W * W; i++) { const v = G.rawA[i] > 100 ? 255 : 0; bid.data[i * 4] = bid.data[i * 4 + 1] = bid.data[i * 4 + 2] = v; bid.data[i * 4 + 3] = 255; }
+  bctx.putImageData(bid, 0, 0);
+  const bm2 = mk(W, W), b2 = bm2.getContext('2d');
+  b2.drawImage(bm, 0, 0); b2.globalCompositeOperation = 'lighten';
+  for (const R of [4, 8]) for (let a = 0; a < 8; a++) b2.drawImage(bm, Math.round(Math.cos(a * Math.PI / 4) * R), Math.round(Math.sin(a * Math.PI / 4) * R));
+  G.bodyMask = bm2;
+}
+
+function prepareFromML(res) {
+  // --- person alpha at 1000x1000 (bilinear upscale = natural feather)
+  const mc = mk(res.mw, res.mh), mc2 = mc.getContext('2d');
+  const id = mc2.createImageData(res.mw, res.mh);
+  for (let i = 0; i < res.person.length; i++) { const v = clamp(res.person[i]) * 255; id.data[i * 4] = id.data[i * 4 + 2] = v; id.data[i*4+1]=(res.fabric?.[i]||0)*255; id.data[i * 4 + 3] = 255; }
+  mc2.putImageData(id, 0, 0);
+  const up = mk(W, W), uctx = up.getContext('2d', { willReadFrequently: true });
+  uctx.imageSmoothingEnabled = true; uctx.imageSmoothingQuality = 'high';
+  uctx.drawImage(mc, 0, 0, W, W);
+  const ud = uctx.getImageData(0, 0, W, W).data;
+  G.rawA = new Uint8Array(W * W);
+  G.clothing=new Uint8Array(W*W);
+  for (let i = 0; i < W * W; i++) {G.rawA[i] = ud[i * 4];G.clothing[i]=ud[i*4+1];}
+  G.segA = G.rawA.slice();
+  mcvFromRawA(); buildBodyMask();
+
+  // --- face geometry
+  resetSmile();
+  G.lm = res.lm; G.mouth = null; G.msg = '';
+  if (res.lm) {
+    const P_ = i => [res.lm[i].x * W, res.lm[i].y * W];
+    const a = P_(234), b = P_(454), chin = P_(152);
+    G.face = { chin, Wf: Math.hypot(b[0] - a[0], b[1] - a[1]), th: Math.atan2(b[1] - a[1], b[0] - a[0]), oval: FACE_OVAL.map(P_), found: true };
+    G.mouth = analyseMouth(res.lm);
+  } else {
+    G.face = { chin: [W * .5, W * .62], Wf: W * .4, th: 0, oval: null, found: false };
+    G.msg = 'No face found. Use Grillz to draw the smile and Chains to move the jewelry.';
+  }
+  G.poseRaw = res.pose;
+  autoPlace();
+  D.extra = (res.lm ? (G.mouth.vis ? 'teeth: yes' : 'teeth: no') : 'face: no');
+}
+
+/* ---------------- chain placement: pose → 3 handles (+1 for the second chain) ---------------- */
+// Handles: L, R (neck points), D1 (lowest point of the Cuban), D2 (lowest point of the tennis chain; the cross hangs here)
+function autoPlace() {
+  const f = G.face, lm = G.poseRaw, Wf = f.Wf;
+  let L, R, mid, nw, tilt = f.th, how = 'face';
+  let ok = false;
+  if (lm && lm[11] && lm[12] && (lm[11].visibility ?? 1) > .4 && (lm[12].visibility ?? 1) > .4) {
+    const pt = i => [lm[i].x * W, lm[i].y * W];
+    let a = pt(11), b = pt(12); if (a[0] > b[0]) [a, b] = [b, a];                 // a = image-left shoulder
+    const sv = [b[0] - a[0], b[1] - a[1]], Ws = Math.hypot(sv[0], sv[1]), r = [sv[0] / Ws, sv[1] / Ws];
+    const midS = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    const mouth = lm[9] && lm[10] ? [(lm[9].x + lm[10].x) / 2 * W, (lm[9].y + lm[10].y) / 2 * W] : f.found ? f.chin : pt(0);
+    const nose = pt(0);
+    let up = [r[1], -r[0]];                                                        // perpendicular to the shoulder line, toward the head
+    if (up[0] * (nose[0] - midS[0]) + up[1] * (nose[1] - midS[1]) < 0) up = [-up[0], -up[1]];
+    const hv = [mouth[0] - midS[0], mouth[1] - midS[1]], hl = Math.hypot(hv[0], hv[1]) || 1;
+    const hd = [hv[0] / hl, hv[1] / hl];
+    up = [.55 * up[0] + .45 * hd[0], .55 * up[1] + .45 * hd[1]]; const ul = Math.hypot(up[0], up[1]); up = [up[0] / ul, up[1] / ul];
+    const plausible = Ws > (f.found ? .9 * Wf : 40) && Ws < 3.2 * (f.found ? Wf : 1e4) && midS[1] > mouth[1] + .12 * Ws && hl > .2 * Ws;
+    if (plausible) {
+      ok = true; how = 'pose';
+      nw = .38 * Ws; if (f.found) nw = clamp(nw, .55 * Wf, .85 * Wf);
+      const nb = [midS[0] + up[0] * .10 * Ws, midS[1] + up[1] * .10 * Ws];         // neck base
+      const hi = .04 * Ws;                                                          // neck points sit slightly above the base
+      L = [nb[0] - r[0] * nw / 2 + up[0] * hi, nb[1] - r[1] * nw / 2 + up[1] * hi];
+      R = [nb[0] + r[0] * nw / 2 + up[0] * hi, nb[1] + r[1] * nw / 2 + up[1] * hi];
+      mid = [lerp((L[0] + R[0]) / 2, midS[0], .5), 0]; tilt = Math.atan2(r[1], r[0]);
+    }
+  }
+  if (!ok) {                                                                        // face-based fallback
+    nw = .64 * Wf; const ux = [Math.cos(f.th), Math.sin(f.th)], vx = [-Math.sin(f.th), Math.cos(f.th)];
+    const base = [f.chin[0] + vx[0] * .16 * Wf, f.chin[1] + vx[1] * .16 * Wf];
+    L = [base[0] - ux[0] * nw / 2, base[1] - ux[1] * nw / 2]; R = [base[0] + ux[0] * nw / 2, base[1] + ux[1] * nw / 2];
+    mid = [(L[0] + R[0]) / 2, 0]; tilt = f.th;
+    if (!f.found) { const cx = W * .5; L = [cx - nw / 2, W * .66]; R = [cx + nw / 2, W * .66]; mid = [cx, 0]; }
+  }
+  const baseY = Math.max(L[1], R[1]), avail = Math.max(60, .95 * W - baseY);   // tight selfies: keep the drops on the canvas
+  const d1 = Math.min(.95 * nw, .5 * avail), d2 = Math.max(d1 + .22 * Math.min(nw, avail), Math.min(1.75 * nw, .97 * W - baseY - .5 * nw));   // leave room for the cross
+  G.nw = nw;
+  G.hand = {
+    L, R,
+    D1: [mid[0], baseY + d1],
+    D2: [mid[0] + Math.sin(tilt) * .1 * nw, baseY + d2],
+  };
+  D.place = how;
+}
+$('autoplace').addEventListener('click', () => { autoPlace(); invalidate('jewel'); });
+
+/* ---------------- mouth / teeth ---------------- */
+function polyBBox(poly, pad) {
+  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+  poly.forEach(([x, y]) => { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); });
+  x0 = Math.max(0, Math.floor(x0 - pad)); y0 = Math.max(0, Math.floor(y0 - pad));
+  x1 = Math.min(W, Math.ceil(x1 + pad)); y1 = Math.min(W, Math.ceil(y1 + pad));
+  return { x: x0, y: y0, w: Math.max(2, x1 - x0), h: Math.max(2, y1 - y0) };
+}
+
+function analyseMouth(lm) {
+  const pt = i => [lm[i].x * W, lm[i].y * W];
+  const poly = LIP_UP.concat(LIP_LO.slice(1, -1)).map(pt);
+  const c1 = pt(78), c2 = pt(308);
+  const Wm = Math.hypot(c2[0] - c1[0], c2[1] - c1[1]);
+  const th = Math.atan2(c2[1] - c1[1], c2[0] - c1[0]);
+  const p13 = pt(13), p14 = pt(14);
+  const openH = Math.hypot(p13[0] - p14[0], p13[1] - p14[1]);
+  const real = buildTeeth(poly, false);
+  const vis = openH > 0.045 * Wm && real.ok;
+  // closed mouth: taper a row of caps along the lip seam
+  const mid = [(p13[0] + p14[0]) / 2, (p13[1] + p14[1]) / 2], cm = [(c1[0] + c2[0]) / 2, (c1[1] + c2[1]) / 2];
+  const vx = [-Math.sin(th), Math.cos(th)];
+  const Hf = 0.125 * Wm, up_ = [], lo_ = [], n = 24;
+  for (let i = 0; i <= n; i++) {
+    const t0_ = i / n, t = .1 + .8 * t0_, bow = 4 * t * (1 - t);
+    const sm = .008 * Wm * bow, cx = lerp(c1[0], c2[0], t) + (mid[0] - cm[0]) * bow + vx[0] * sm, cy = lerp(c1[1], c2[1], t) + (mid[1] - cm[1]) * bow + vx[1] * sm;
+    const h = Hf / 2 * Math.pow(Math.max(0, 1 - Math.pow(Math.abs(2 * t0_ - 1), 3)), 0.6);
+    up_.push([cx - vx[0] * h, cy - vx[1] * h]); lo_.push([cx + vx[0] * h, cy + vx[1] * h]);
+  }
+  const fpoly = up_.concat(lo_.reverse());
+  const forced = buildTeeth(fpoly, true);
+  return { Wm, th, c: cm, vis, real, forced, openH };
+}
+
+// teeth-brightness mask inside a polygon (alpha canvas, bbox-sized, 1x)
+function buildTeeth(poly, synthetic) {
+  const bb = polyBBox(poly, 4);
+  const pm = mk(bb.w, bb.h), pc = pm.getContext('2d', { willReadFrequently: true });
+  pc.fillStyle = '#fff'; pc.beginPath(); poly.forEach(([x, y], i) => i ? pc.lineTo(x - bb.x, y - bb.y) : pc.moveTo(x - bb.x, y - bb.y)); pc.closePath(); pc.fill();
+  const inside = pc.getImageData(0, 0, bb.w, bb.h).data;
+  const src = G.baseData.data, n = bb.w * bb.h;
+  const Y = new Float32Array(n), sc = new Float32Array(n), ys = [];
+  let cnt = 0;
+  for (let y = 0; y < bb.h; y++) for (let x = 0; x < bb.w; x++) {
+    const i = y * bb.w + x, a = inside[i * 4 + 3];
+    const si = ((y + bb.y) * W + x + bb.x) * 4;
+    const r = src[si], g = src[si + 1], b = src[si + 2];
+    Y[i] = .299 * r + .587 * g + .114 * b;
+    if (a > 128) { cnt++; ys.push(Y[i]); }
+  }
+  let p90 = 0, ok = false, cover = 0;
+  if (!synthetic && cnt >= 30) {
+    ys.sort((a, b) => a - b); p90 = ys[Math.floor(ys.length * .9)];
+    for (let y = 0; y < bb.h; y++) for (let x = 0; x < bb.w; x++) {
+      const i = y * bb.w + x; if (inside[i * 4 + 3] < 8) continue;
+      const si = ((y + bb.y) * W + x + bb.x) * 4;
+      const r = src[si], g = src[si + 1];
+      const bright = smooth(.5 * p90, .85 * p90, Y[i]);
+      const red = smooth(.2, .5, (r - g) / (Y[i] + 12));            // gums / tongue / lips are reddish
+      sc[i] = bright * (1 - red) * (inside[i * 4 + 3] / 255);
+      cover += sc[i];
+    }
+    ok = p90 > 55 && cover > 25 && cover > .06 * cnt;
+  } else if (synthetic) { for (let i = 0; i < n; i++) sc[i] = inside[i * 4 + 3] / 255; ok = cnt > 20; }
+  const bl = new Float32Array(n);
+  for (let y = 0; y < bb.h; y++) for (let x = 0; x < bb.w; x++) {
+    let s = 0, c = 0;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= bb.w || yy >= bb.h) continue; s += sc[yy * bb.w + xx]; c++; }
+    bl[y * bb.w + x] = s / c;
+  }
+  const ta = mk(bb.w, bb.h), tc = ta.getContext('2d', { willReadFrequently: true }), td = tc.createImageData(bb.w, bb.h);
+  const ref = Math.max(p90, 60);
+  for (let i = 0; i < n; i++) {
+    const lumF = synthetic ? 1 : .55 + .45 * clamp(Y[i] / (ref * 1.05));
+    const a = clamp(bl[i] * 1.5) * lumF * (inside[i * 4 + 3] > 0 ? 1 : (bl[i] > .3 ? .6 : 0));
+    td.data[i * 4] = td.data[i * 4 + 1] = td.data[i * 4 + 2] = 255; td.data[i * 4 + 3] = Math.round(clamp(a) * 255);
+  }
+  tc.putImageData(td, 0, 0);
+  return { bb, ta, td, ok, p90, poly };
+}
+
+/* ---------------- subject layer ---------------- */
+function buildSubject() {
+  const src = G.baseData.data, N = W * W;
+  if (!G.Sbuf) G.Sbuf = new Uint8ClampedArray(N * 4);
+  const d = clamp(P.dark / 100);
+  const ex = 1 - .70 * d, gam = 1 + 1.65 * d, fin = 1 - smooth(.87, 1, d), keep = lerp(1, .62, d);
+  const face=G.face;
+  const eye=G.lm && [G.lm[468],G.lm[473]];
+  const eyeX=eye?(eye[0].x+eye[1].x)*W/2:0,eyeY=eye?(eye[0].y+eye[1].y)*W/2:0;
+  const fw=Math.max(1,face.Wf);
+  const cs=Math.cos(face.th),sn=Math.sin(face.th);
+  // Adapt shadow detail to exposure. Let a dim catchlight through the eye band.
+  let sum=0,count=0;
+  for(let i=0;i<N;i+=17)if(G.rawA[i]>155&&G.clothing[i]<128){sum+=src[i*4+1];count++;}
+  const boost=lerp(1,clamp(115/(sum/Math.max(1,count)+1),.85,2.4),smooth(0,.58,d));
+  const lut = new Uint8ClampedArray(256);
+  for (let v = 0; v < 256; v++) lut[v] = Math.pow(clamp(v / 255 * ex * boost,0,ex*1.1), gam) * 255 * fin;
+  const t = .3 + .5 * P.choke / 100;
+  const alut = new Float32Array(256);
+  for (let v = 0; v < 256; v++) alut[v] = smooth(t - .13, t + .13, v / 255);
+  const wr = P.wall, wg = P.wall + 2, wb = P.wall + 6, S = G.Sbuf, A = G.rawA;
+  for (let i = 0, j = 0; i < N; i++, j += 4) {
+    const r = src[j], g = src[j + 1], b = src[j + 2];
+    const Y = .299 * r + .587 * g + .114 * b;
+    const a = alut[A[i]];
+    const rr = lut[clamp(Y + (r - Y) * keep, 0, 255) | 0], gg = lut[clamp(Y + (g - Y) * keep, 0, 255) | 0], bb = lut[clamp(Y + (b - Y) * keep, 0, 255) | 0];
+    const dx=(i%W-eyeX)/fw,dy=(Math.floor(i/W)-eyeY)/fw;
+    const band=eye?clamp(1-6*Math.abs(dy*cs-dx*sn))*clamp(1.6-2*Math.abs(dx)):0;
+    const rim=i>3*W&&i%W>2?clamp(a-alut[A[i-3*W-2]])*29:0;
+    const light=(rim+band*clamp(Y*boost/176)*28)*d*fin;
+    const sink=1-.91*(G.clothing[i]/255)*smooth(0,.58,d);
+    S[j]=wr+(rr*sink+light-wr)*a; S[j+1]=wg+(gg*sink+light*.89-wg)*a; S[j+2]=wb+(bb*sink+light*1.18-wb)*a; S[j+3]=255;
+  }
+}
+
+/* ---------------- jewelry layer ---------------- */
+let jc = null, jx = null, j1 = null, j1x = null, gcv = null, gcx = null, jlev = null;
+function ensureJewelCanvases() {
+  if (jc && jc.width === W * SS) return;
+  if (jc) { jc.width = jc.height = W * SS; jx = jc.getContext('2d'); return; }
+  jc = mk(W * SS, W * SS); jx = jc.getContext('2d');
+  j1 = mk(W, W); j1x = j1.getContext('2d', { willReadFrequently: true });
+  gcv = mk(W, W); gcx = gcv.getContext('2d', { willReadFrequently: true });
+  jlev = [1, 2, 3, 4].map(k => { const s = Math.max(2, Math.round(W / (2 ** k))); return mk(s, s); });
+}
+
+function glint(c, x, y, s, a) {
+  c.save(); c.globalCompositeOperation = 'lighter'; c.translate(x, y);
+  c.globalAlpha = a; c.fillStyle = '#fff';
+  for (const rot of [0, Math.PI / 2]) {
+    c.save(); c.rotate(rot); c.beginPath(); c.moveTo(-s, 0); c.lineTo(0, -s * .09); c.lineTo(s, 0); c.lineTo(0, s * .09); c.closePath(); c.fill(); c.restore();
+  }
+  const g = c.createRadialGradient(0, 0, 0, 0, 0, s * .4); g.addColorStop(0, 'rgba(255,255,255,.9)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+  c.fillStyle = g; c.globalAlpha = a; c.beginPath(); c.arc(0, 0, s * .4, 0, 7); c.fill();
+  c.restore();
+}
+
+/* effective handles: the Drop slider scales how far the drop points hang below the neck points */
+function effHandles() {
+  const h = G.hand, k = .55 + .9 * P.drop / 100;
+  let L = h.L, R = h.R; if (L[0] > R[0]) [L, R] = [R, L];
+  const mid = [(L[0] + R[0]) / 2, (L[1] + R[1]) / 2];
+  const sc = D_ => [mid[0] + (D_[0] - mid[0]) * k, mid[1] + (D_[1] - mid[1]) * k];
+  const L2 = [lerp(L[0], R[0], .05), L[1] + .03 * G.nw];
+  const R2 = [lerp(R[0], L[0], .05), R[1] + .03 * G.nw];
+  return { L, R, L2, R2, mid, k, D1: constrainDrop(L, sc(h.D1), R), D2: constrainDrop(L2, sc(h.D2), R2) };
+}
+
+function constrainDrop(L, D, R) {
+  const margin = (R[0] - L[0]) * .1;
+  return [clamp(D[0], L[0] + margin, R[0] - margin), Math.max(D[1], L[1] + margin / 2, R[1] + margin / 2)];
+}
+
+/* catenary-like hanging curve through L → D → R; D is the lowest point (horizontal tangent), so tilt and 3/4 poses work naturally */
+function hangCurve(L, D, R, kk = 1.45) {
+  const [dx, dy] = D;
+  const N = 160, pts = [], cum = [0], ch = Math.cosh(kk) - 1;
+  for (let i = 0; i <= N; i++) {                                // left branch L → D
+    const t = i / N; pts.push([L[0] + t * (dx - L[0]), dy - (dy - L[1]) * (Math.cosh(kk * (1 - t)) - 1) / ch]);
+  }
+  for (let i = 1; i <= N; i++) {                                // right branch D → R
+    const t = i / N; pts.push([dx + t * (R[0] - dx), dy - (dy - R[1]) * (Math.cosh(kk * t) - 1) / ch]);
+  }
+  for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+  return { pts, cum, total: cum[cum.length - 1], low: [dx, dy] };
+}
+function sampleAt(cv, len) {
+  const { pts, cum } = cv; let lo = 0, hi = cum.length - 1;
+  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (cum[m] <= len) lo = m; else hi = m; }
+  const t = (len - cum[lo]) / Math.max(1e-6, cum[hi] - cum[lo]), a = pts[lo], b = pts[hi];
+  return { x: lerp(a[0], b[0], t), y: lerp(a[1], b[1], t), ang: Math.atan2(b[1] - a[1], b[0] - a[0]) };
+}
+
+/* pre-scaled copy of a strip texture so the thin slices are sampled 1:1 (crisp, no aliasing) */
+const scaledCache = new Map();
+function scaledStrip(img, hDev) {
+  hDev = Math.max(4, Math.round(hDev));
+  const key = (img.src || img.width + 'x' + img.height) + '|' + hDev;
+  let c = scaledCache.get(key); if (c) return c;
+  const sw = img.naturalWidth || img.width, sh = img.naturalHeight || img.height;
+  const k = hDev / sh; c = mk(Math.max(8, Math.round(sw * k)), hDev);
+  let src = img, cw = sw, ch = sh;
+  while (cw * .5 > c.width) {                                   // progressive halving = good-quality big downscale everywhere
+    const h = mk(Math.max(1, Math.round(cw / 2)), Math.max(1, Math.round(ch / 2))), hx = h.getContext('2d');
+    hx.imageSmoothingQuality = 'high'; hx.drawImage(src, 0, 0, h.width, h.height); src = h; cw = h.width; ch = h.height;
+  }
+  const x = c.getContext('2d'); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high'; x.drawImage(src, 0, 0, c.width, c.height);
+  if (scaledCache.size > 24) scaledCache.clear();
+  scaledCache.set(key, c); return c;
+}
+
+/* THE core: slice the strip texture into thin segments, place each on the curve (translate + rotate to the tangent) */
+function drawStrip(c, img, cv, T, o = {}) {
+  const tex = scaledStrip(img, T * SS), SW = 4;                 // slice = 4 device px
+  const dw = SW / SS, n = Math.ceil(cv.total / dw), phase = o.phase || 0;
+  const taper = o.taper == null ? .28 : o.taper, fade = o.fade == null ? .55 : o.fade;
+  c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high';
+  for (let i = 0; i < n; i++) {
+    const a = Math.min(cv.total, (i + .5) * dw), p = sampleAt(cv, a), s = 2 * a / cv.total - 1, as = Math.abs(s);
+    const h = T * (1 - taper * Math.pow(as, 2.2));
+    let sx = ((a * SS + phase * tex.width) % tex.width + tex.width) % tex.width;
+    const cs = Math.cos(p.ang), sn = Math.sin(p.ang);
+    c.setTransform(SS * cs, SS * sn, -SS * sn, SS * cs, SS * p.x, SS * p.y);
+    const e1 = Math.min(a, cv.total - a) / cv.total;                 // dissolve the last ~7% at each end (the chain goes behind the neck)
+    c.globalAlpha = (o.opacity ?? 1) * (1 - fade * Math.pow(as, 3)) * smooth(0, .07, e1);
+    const take = Math.min(SW, tex.width - sx);
+    c.drawImage(tex, sx, 0, take, tex.height, -dw / 2, -h / 2, dw * take / SW + .6 / SS, h);
+    if (take < SW) c.drawImage(tex, 0, 0, SW - take, tex.height, -dw / 2 + dw * take / SW, -h / 2, dw * (SW - take) / SW + .6 / SS, h);
+  }
+  c.setTransform(SS, 0, 0, SS, 0, 0); c.globalAlpha = 1;
+}
+
+function drawChains(c, R) {
+  const e = effHandles(), nw = G.nw, size = P.csize / 100;
+  let anchor = null;
+  if (P.cuban) {
+    const cv = hangCurve(e.L, e.D1, e.R, 1.45);
+    drawStrip(c, ASSET.cuban, cv, .235 * nw * size, { phase: .1, opacity: .76 });
+    for (let k = 0; k < 5; k++) { const p = sampleAt(cv, cv.total * (.12 + .76 * R())); glint(c, p.x, p.y, .065 * nw * size * (.7 + R()), .26 + .22 * R()); }
+  }
+  if (P.tennis) {
+    const cv = hangCurve(e.L2, e.D2, e.R2, 1.25);
+    drawStrip(c, ASSET.tennis, cv, .1 * nw * Math.pow(size, .8), { phase: .3, taper: .22, opacity: .82 });
+    anchor = cv.low;
+    for (let k = 0; k < 4; k++) { const p = sampleAt(cv, cv.total * (.15 + .7 * R())); glint(c, p.x, p.y, .05 * nw * size * (.7 + R()), .25 + .2 * R()); }
+  }
+  if (P.cross) {
+    if (!anchor) anchor = e.D2;
+    const img = ASSET.cross, iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
+    const Hc = .5 * nw * Math.pow(size, .9), Wc = Hc * iw / ih;
+    const tex = scaledStrip(img, Hc * SS);                              // only height matters; scaledStrip keeps aspect
+    c.save(); c.translate(anchor[0], anchor[1] - .03 * Hc); c.rotate(.0);
+    c.imageSmoothingQuality = 'high'; c.drawImage(tex, -Wc / 2, 0, Wc, Hc);
+    glint(c, Wc * .08, Hc * .42, Wc * .55, .6);
+    c.restore();
+  }
+}
+
+/* ---- grill: AI-made pavé texture clipped into the inner-lip polygon ---- */
+// Project each cap separately. Sample the lip boundaries in mouth coordinates
+// so the rows follow the smile even when the head is tilted.
+function fitCaps(c, m, T, useReal) {
+  const n = T.poly.length / 2;
+  const local = ([x,y]) => {
+    const dx=x-m.c[0], dy=y-m.c[1];
+    return [dx*Math.cos(m.th)+dy*Math.sin(m.th), dy*Math.cos(m.th)-dx*Math.sin(m.th)];
+  };
+  const top = T.poly.slice(0, useReal ? 11 : n).map(local);
+  const bottom = useReal ? [top[0], ...T.poly.slice(11).reverse().map(local), top[10]]
+                         : T.poly.slice(n).reverse().map(local);
+  function heightAt(line,x) {
+    for (let i=1;i<line.length;i++) {
+      const [a,y]=line[i-1], [b,v]=line[i];
+      if (b >= x && b > a) return lerp(y,v,clamp((x-a)/(b-a)));
+    }
+    return line[line.length-1][1];
+  }
+  const tex=ASSET.grill;
+  // Boundaries of the individual caps in the 1008px texture.
+  const edges=[0,64,122,220,305,396,502,602,668,732,812,889,940,1008].map(x=>x*tex.width/1008);
+  const widths=[.29,.25,.21,.15,.10];
+  const split=useReal && m.openH > .225*m.Wm;
+  const center=clamp(top[Math.floor(top.length/2)][0],-.16*m.Wm,.16*m.Wm);
+  for (const side of [-1,1]) {
+    let x=center;
+    const end=side<0 ? top[0][0] : top[top.length-1][0];
+    for (const [i,fraction] of widths.entries()) {
+      const next=x+(end-center)*fraction, mid=(x+next)/2;
+      const w=Math.abs(next-x), y=heightAt(top,mid), h=Math.max(1,heightAt(bottom,mid)-y);
+      const seam=u=>lerp(heightAt(top,u),heightAt(bottom,u),.58);
+      const idx=side<0 ? 5-i : 6+i;
+      c.save(); c.translate(mid,y+h*(split ? .58 : .5));
+      c.rotate(Math.atan((seam(next)-seam(x))/(next-x || 1)));
+      c.globalAlpha=1-.13*i;
+      function cap(j,cy,height) {
+        c.drawImage(tex,edges[j],0,edges[j+1]-edges[j],tex.height,
+                    -w*.48,cy,w*.96,height);
+      }
+      if (split) {
+        cap(idx,-h*.7,h*.69);
+        c.scale(1,-1); cap(11-idx,-h*.54,h*.51);
+      } else {
+        // Crop the stones vertically instead of flattening them on narrow smiles.
+        const height=Math.max(h*1.36,w*1.15);
+        cap(idx,-height/2,height);
+      }
+      c.restore(); x=next;
+    }
+  }
+}
+
+// Manual fallback for obscured or very dark faces. The guide is drawn on
+// the original photo. Only the fitted caps are included in the export.
+function resetSmile(){
+  G.manual=null; G.line=null;
+  $('height').value=18;$('height').disabled=true;$('heightOut').textContent='18%';
+}
+function fitSmile(a,b){
+  const [left,right]=a[0]<=b[0]?[a,b]:[b,a];
+  const dx=right[0]-left[0],dy=right[1]-left[1],Wm=Math.hypot(dx,dy);
+  if(Wm<16)return;
+  const th=Math.atan2(dy,dx),c=[left[0]+dx/2,left[1]+dy/2],up=[],lo=[];
+  for(let i=0;i<=28;i++){
+    const t=i/28,curve=4*t*(1-t),half=.005*Number($('height').value)*Math.sqrt(curve);
+    const at=q=>[left[0]+dx*t-dy*q,left[1]+dy*t+dx*q];
+    up.push(at(.069*curve-half));lo.push(at(.069*curve+half));
+  }
+  G.line=[left,right];G.manual={th,c,Wm,vis:false,forced:buildTeeth(up.concat(lo.reverse()),true)};
+  $('height').disabled=false; invalidate('jewel');
+}
+$('height').oninput=()=>{ $('heightOut').textContent=$('height').value+'%';if(G.line)fitSmile(...G.line); };
+$('teethAuto').onclick=()=>{resetSmile();invalidate('jewel')};
+$('gold').oninput=()=>invalidate('jewel');
+function drawGrill(R) {
+  const m = G.manual || G.mouth; if (!m) return null;
+  const useReal = m.vis, T = useReal ? m.real : m.forced;
+  if (!T || !T.ok) return null;
+  const bb = T.bb, scale = SS;
+  const gc = mk(bb.w * scale, bb.h * scale), c = gc.getContext('2d');
+  c.scale(scale, scale); c.translate(-bb.x, -bb.y);
+  c.save(); c.translate(m.c[0], m.c[1]); c.rotate(m.th);
+  fitCaps(c,m,T,useReal);
+  c.restore();
+  // keep only where there are teeth
+  c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'destination-in';
+  c.imageSmoothingEnabled = true; c.drawImage(T.ta, 0, 0, gc.width, gc.height);
+  if($('gold').checked){
+    c.globalCompositeOperation='source-atop';c.fillStyle='rgba(255,165,31,.54)';c.fillRect(0,0,gc.width,gc.height);
+  }
+  // a few sparkles on bright spots
+  c.globalCompositeOperation = 'lighter'; c.setTransform(scale, 0, 0, scale, -bb.x * scale, -bb.y * scale);
+  const td = T.td.data; let made = 0;
+  for (let tries = 0; tries < 60 && made < 3; tries++) {
+    const x = (R() * bb.w) | 0, y = (R() * bb.h) | 0; if (td[(y * bb.w + x) * 4 + 3] > 200) { glint(c, bb.x + x, bb.y + y, Math.max(2, m.Wm * .063), .7); made++; }
+  }
+  return { gc, bb };
+}
+
+function buildJewel() {
+  ensureJewelCanvases();
+  const t0 = performance.now();
+  const c = jx; c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1;
+  c.fillStyle = '#000'; c.fillRect(0, 0, jc.width, jc.height);
+  c.setTransform(SS, 0, 0, SS, 0, 0);
+  const R = rng(4242), tp = [performance.now()];
+  if (P.cuban || P.tennis || P.cross) drawChains(c, R);
+  tp.push(performance.now());
+  c.setTransform(SS, 0, 0, SS, 0, 0);
+  if (P.clip && G.bodyMask) { c.globalCompositeOperation = 'multiply'; c.drawImage(G.bodyMask, 0, 0, W, W); c.globalCompositeOperation = 'source-over'; }
+  if (G.face.oval) { c.fillStyle = '#000'; c.beginPath(); G.face.oval.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.closePath(); c.fill(); }
+  tp.push(performance.now());
+  const mouth = G.manual || G.mouth;
+  const canForce = Boolean(mouth && !mouth.vis && mouth.forced.ok);
+  const canRenderGrill = Boolean(mouth?.vis || canForce);
+
+  $('c_grill').disabled = !canRenderGrill;
+
+  const gr = canRenderGrill && P.grill > 0 ? drawGrill(rng(99)) : null;
+  G.grillOn = !!gr; tp.push(performance.now());
+  if (gr) {
+    c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'lighter';
+    const b = P.grill / 100;
+    c.globalAlpha = Math.min(1, b); c.drawImage(gr.gc, gr.bb.x * SS, gr.bb.y * SS);
+    if (b > 1) { c.globalAlpha = Math.min(1, b - 1); c.drawImage(gr.gc, gr.bb.x * SS, gr.bb.y * SS); }
+    c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
+  }
+  j1x.imageSmoothingEnabled = true; j1x.imageSmoothingQuality = 'high';
+  j1x.clearRect(0, 0, W, W); j1x.drawImage(jc, 0, 0, W, W);
+  tp.push(performance.now());
+  G.Jbuf = j1x.getImageData(0, 0, W, W).data;
+  tp.push(performance.now());
+  let prev = j1;
+  jlev.forEach(l => { const x = l.getContext('2d'); x.imageSmoothingEnabled = true; x.clearRect(0, 0, l.width, l.height); x.drawImage(prev, 0, 0, l.width, l.height); prev = l; });
+  gcx.setTransform(1, 0, 0, 1, 0, 0); gcx.globalCompositeOperation = 'source-over'; gcx.fillStyle = '#000'; gcx.fillRect(0, 0, W, W);
+  gcx.imageSmoothingEnabled = true; gcx.imageSmoothingQuality = 'low'; gcx.globalCompositeOperation = 'lighter';
+  gcx.globalAlpha = .35; gcx.drawImage(jlev[1], 0, 0, W, W);
+  gcx.globalAlpha = .4; gcx.drawImage(jlev[2], 0, 0, W, W);
+  gcx.globalAlpha = .45; gcx.drawImage(jlev[3], 0, 0, W, W);
+  gcx.globalAlpha = 1; gcx.globalCompositeOperation = 'source-over';
+  tp.push(performance.now());
+  G.Gbuf = gcx.getImageData(0, 0, W, W).data;
+  tp.push(performance.now());
+  D.jewel = performance.now() - t0; D.parts = tp.map((v, i) => i ? Math.round(v - tp[i - 1]) : 0).slice(1).join(',');
+  let msg = G.msg || '';
+  if (G.manual) msg='';
+  else if (mouth && !mouth.vis) {
+    if (gr) msg = 'Mouth looks closed — showing a fitted row of caps.';
+    else if (!canForce) msg = 'The mouth is too small for grillz. Try a closer portrait.';
+
+  }
+  setMsg(msg);
+}
+
+/* ---------------- grain ---------------- */
+function ensureNoise() {
+  const size = P.gsize; if (G.noise.size === size && G.noise.buf) return;
+  const R = rng(123456789), gauss = () => { const u = Math.max(1e-9, R()), v = R(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(6.2831853 * v); };
+  const nw = Math.max(8, Math.round(W / size));
+  const sm = mk(nw, nw), sx = sm.getContext('2d'), id = sx.createImageData(nw, nw);
+  for (let i = 0; i < nw * nw; i++) {
+    const L = gauss(), c0 = gauss(), c1 = gauss(), c2 = gauss(), mu = (c0 + c1 + c2) / 3;
+    const k = 1.14;
+    id.data[i * 4] = clamp(128 + (L + (c0 - mu) * k) * 32, 0, 255);
+    id.data[i * 4 + 1] = clamp(128 + (L + (c1 - mu) * k) * 32, 0, 255);
+    id.data[i * 4 + 2] = clamp(128 + (L + (c2 - mu) * k) * 32, 0, 255); id.data[i * 4 + 3] = 255;
+  }
+  sx.putImageData(id, 0, 0);
+  const big = mk(W, W), bx = big.getContext('2d', { willReadFrequently: true });
+  bx.imageSmoothingEnabled = true; bx.imageSmoothingQuality = 'high';
+  bx.drawImage(sm, 0, 0, W, W);
+  const buf = bx.getImageData(0, 0, W, W).data;
+  let s2 = 0, n = 0;
+  for (let i = 0; i < buf.length; i += 4 * 37) { const v = buf[i + 1] - 128; s2 += v * v; n++; }
+  const std = Math.sqrt(s2 / n) || 32;
+  G.noise = { size, buf, norm: 32 / std };
+}
+
+/* ---------------- final composite ---------------- */
+const lofiCanvas = mk(W, W), lofiX = lofiCanvas.getContext('2d');
+let smallCanvas = null;
+function finalPass() {
+  if (!G.work) G.work = new ImageData(W, W);
+  const wd = G.work.data, S = G.Sbuf, J = G.Jbuf, Gl = G.Gbuf;
+  const glow = P.glow / 100 * 1.3, fr = Math.round(P.fringe), gain = 1.0, inv = 1 / 255;
+  for (let y = 0; y < W; y++) {
+    const row = y * W;
+    for (let x = 0; x < W; x++) {
+      const i = (row + x) * 4, ir = (row + (x >= fr ? x - fr : x)) * 4, ib = (row + (x + fr < W ? x + fr : x)) * 4;
+      let ar = J[ir] * gain + Gl[i] * glow, ag = J[i + 1] * gain + Gl[i + 1] * glow, ab = J[ib + 2] * gain + Gl[i + 2] * glow;
+      if (ar > 255) ar = 255; if (ag > 255) ag = 255; if (ab > 255) ab = 255;
+      wd[i] = 255 - (255 - S[i]) * (255 - ar) * inv;
+      wd[i + 1] = 255 - (255 - S[i + 1]) * (255 - ag) * inv;
+      wd[i + 2] = 255 - (255 - S[i + 2]) * (255 - ab) * inv;
+      wd[i + 3] = 255;
+    }
+  }
+  lofiX.putImageData(G.work, 0, 0);
+}
+function presentFrame() {
+  const sz = Math.min(W, Math.round(W * (1 - .78 * P.lofi / 100) * Math.max(1, G.frame.zoom / 100)));
+  if (sz === W) paintFramed(octx,lofiCanvas);
+  else {
+    if (!smallCanvas || smallCanvas.width !== sz) smallCanvas = mk(sz, sz);
+    const sx = smallCanvas.getContext('2d');
+    sx.imageSmoothingQuality = 'high';
+    sx.drawImage(lofiCanvas, 0, 0, sz, sz);
+    paintFramed(octx,smallCanvas);
+  }
+  const amt = P.gamt / 100;
+  if (amt > .001) {
+    const softened = octx.getImageData(0,0,W,W), data = softened.data;
+    ensureNoise();
+    const N = G.noise.buf, k = amt * G.noise.norm * 1.0;
+    for (let i = 0; i < data.length; i += 4) {
+      const Y = .3 * data[i] + .59 * data[i + 1] + .11 * data[i + 2];
+      const f = k * (.35 + .65 * Math.min(1, Y * .009));
+      data[i] += (N[i] - 128) * f; data[i + 1] += (N[i + 1] - 128) * f; data[i + 2] += (N[i + 2] - 128) * f;
+    }
+    octx.putImageData(softened,0,0);
+  }
+}
+
+/* ---------------- render loop ---------------- */
+const dirty = { mask: false, subject: true, jewel: true, final: true, frame: false, ov: true };
+let raf = 0;
+let fastTimer = 0;
+function ovDirty() { dirty.ov = true; schedule(); }
+function invalidate(level) {
+  if (level === 'subject') dirty.subject = true;
+  if (level === 'jewel') {
+    dirty.jewel = true;
+    if (G.mode === 'edit') {                       // cheap 1x jewelry while dragging, full 2x quality shortly after
+      SS = 1; clearTimeout(fastTimer);
+      fastTimer = setTimeout(() => { SS = 2; dirty.jewel = true; dirty.final = true; schedule(); }, 300);
+    }
+  }
+  dirty.final = true; dirty.ov = true; schedule();
+}
+function schedule() { if (!raf) raf = requestAnimationFrame(() => { raf = 0; frame(); }); }
+function frame() {
+  if (G.mode === 'edit' && dirty.mask) {
+    dirty.mask = false;
+    rawAFromMcv();
+    dirty.subject = dirty.final = true;
+  }
+  if (G.mode === 'edit' && (dirty.subject || dirty.jewel || dirty.final || dirty.frame)) render();
+  if (dirty.ov) { dirty.ov = false; drawOverlay(); }
+}
+function render() {
+  if (G.mode !== 'edit' || !G.rawA) return;
+  if (G.showOrig) { paintFramed(octx, G.base); return; }
+  const t0 = performance.now();
+  const composite = dirty.subject || dirty.jewel || dirty.final;
+  if (dirty.subject) { buildSubject(); dirty.subject = false; }
+  if (dirty.jewel) { buildJewel(); dirty.jewel = false; }
+  if (composite) finalPass();
+  presentFrame();
+  dirty.frame = dirty.final = false; dirty.ov = true;
+  D.render = performance.now() - t0;
+  updateDiag();
+}
+
+/* ---------------- overlay: jewelry handles / brush preview (never part of the download) ---------------- */
+function drawOverlay() {
+  const c = vctx; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, W, W);
+  if (G.mode !== 'edit' || G.showOrig || G.tool === 'preview') return;
+  if (G.tool==='grill') paintFramed(c,G.base);
+  c.setTransform(frameMatrix());
+  if(G.tool==='grill'){
+    const m=G.manual||G.mouth;
+    if(m){
+      const gr=drawGrill(rng(99));
+      if(gr)c.drawImage(gr.gc,gr.bb.x,gr.bb.y,gr.bb.w,gr.bb.h);
+    }
+    return;
+  }
+  if (G.tool === 'brush') {
+    c.fillStyle = 'rgba(0,0,0,.5)'; c.fillRect(0, 0, W, W);           // dimmed render …
+    ovlx.globalCompositeOperation = 'source-over'; ovlx.clearRect(0, 0, W, W); ovlx.drawImage(mcv, 0, 0);
+    ovlx.globalCompositeOperation = 'source-in'; ovlx.fillStyle = 'rgba(255,45,45,.62)'; ovlx.fillRect(0, 0, W, W);
+    c.drawImage(ovl, 0, 0);                                            // … plus the mask as translucent red
+    if (G.brush.hover) {
+      c.strokeStyle = G.brush.mode === 'erase' ? '#fff' : '#6f6'; c.lineWidth = 2.5; c.beginPath(); c.arc(G.brush.x, G.brush.y, G.brush.size / 2, 0, 7); c.stroke();
+      c.strokeStyle = 'rgba(0,0,0,.6)'; c.lineWidth = 1; c.beginPath(); c.arc(G.brush.x, G.brush.y, G.brush.size / 2 + 2, 0, 7); c.stroke();
+    }
+  } else if (G.hand) {
+    const e = effHandles(), pts = handlePoints(e);
+    // faint guide through the handles
+    if (P.cuban || P.tennis) {
+      c.strokeStyle = 'rgba(255,255,255,.35)'; c.lineWidth = 2; c.setLineDash([6, 6]); c.beginPath(); c.moveTo(...e.L); c.lineTo(...e.R); c.stroke(); c.setLineDash([]);
+    }
+    c.resetTransform();
+    const matrix = frameMatrix();
+    for (const h of pts) {
+      const {x,y} = matrix.transformPoint({x:h.p[0],y:h.p[1]});
+      c.fillStyle = 'rgba(20,20,28,.78)'; c.strokeStyle = '#fff'; c.lineWidth = 3;
+      c.beginPath(); c.arc(x, y, 21, 0, 7); c.fill(); c.stroke();
+      c.fillStyle = '#fff'; c.font = '700 22px system-ui,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(h.id, x, y + 1);
+    }
+  }
+}
+function handlePoints(e) {
+  const pts = [{ id: 'L', p: e.L }, { id: 'R', p: e.R }];
+  if (P.cuban) pts.push({ id: 'C', p: e.D1 });
+  if (P.tennis || P.cross) pts.push({ id: 'T', p: e.D2 });
+  return pts;
+}
+
+/* ---------------- pointer interaction (frame / move jewelry / brush) ---------------- */
+const dabCache = new Map();
+function dabSprite(size) {
+  size = Math.max(2, Math.round(size)); let s = dabCache.get(size); if (s) return s;
+  s = mk(size + 2, size + 2); const x = s.getContext('2d'), r = (size + 2) / 2;
+  const g = x.createRadialGradient(r, r, 0, r, r, r); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(.55, 'rgba(255,255,255,1)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+  x.fillStyle = g; x.fillRect(0, 0, size + 2, size + 2);
+  if (dabCache.size > 20) dabCache.clear();
+  dabCache.set(size, s); return s;
+}
+function paintSeg(a, b) {
+  const size = G.brush.size, step = Math.max(1.5, size * .18), sp = dabSprite(size);
+  const dx = b[0] - a[0], dy = b[1] - a[1], d = Math.hypot(dx, dy), n = Math.max(1, Math.ceil(d / step));
+  mctx.globalCompositeOperation = G.brush.mode === 'erase' ? 'destination-out' : 'source-over';
+  for (let i = a === b ? 0 : 1; i <= n; i++) { const t = i / n; mctx.drawImage(sp, a[0] + dx * t - sp.width / 2, a[1] + dy * t - sp.height / 2); }
+  mctx.globalCompositeOperation = 'source-over';
+  dirty.mask = true;
+}
+function commitMask() {                 // brush stroke finished: sync mask → render
+  dirty.mask = false;
+  rawAFromMcv(); buildBodyMask();
+  dirty.subject = dirty.jewel = dirty.final = true; schedule();
+}
+function updateUndoBtn() { $('br_undo').disabled = !G.undo.length; $('br_undo').textContent = G.undo.length ? `Undo (${G.undo.length})` : 'Undo'; }
+$('br_undo').addEventListener('click', () => {
+  if (!G.undo.length) return;
+  G.rawA = G.undo.pop(); mcvFromRawA(); buildBodyMask(); updateUndoBtn();
+  dirty.subject = dirty.jewel = dirty.final = true; schedule();
+});
+$('br_reset').addEventListener('click', () => {
+  if (!G.segA) return; G.undo.push(G.rawA.slice()); if (G.undo.length > 20) G.undo.shift();
+  G.rawA = G.segA.slice(); mcvFromRawA(); buildBodyMask(); updateUndoBtn();
+  dirty.subject = dirty.jewel = dirty.final = true; schedule();
+});
+const setBrushMode = m => { G.brush.mode = m; $('br_erase').classList.toggle('on', m === 'erase'); $('br_restore').classList.toggle('on', m === 'restore'); ovDirty(); };
+$('br_erase').addEventListener('click', () => setBrushMode('erase'));
+$('br_restore').addEventListener('click', () => setBrushMode('restore'));
+$('br_size').addEventListener('input', e => { G.brush.size = +e.target.value; $('o_br_size').textContent = G.brush.size; ovDirty(); });
+
+(() => {
+  const ptrs = new Map();           // active pointers (canvas coordinates)
+  let st = null;                    // gesture state
+  const toCanvas = e => {
+    const r = ov.getBoundingClientRect();
+    const point = frameMatrix().inverse().transformPoint({x:(e.clientX-r.left)*W/r.width,y:(e.clientY-r.top)*W/r.height});
+    return [point.x,point.y];
+  };
+  for (const type of ['pointerdown','pointermove','keydown']) {
+    ov.addEventListener(type,e=>{
+      if (G.mode !== 'empty' && !(G.mode==='edit' && G.tool==='preview')) return;
+      const patch = gesture.read(e,G.frame);
+      if (patch) changeFrame(patch);
+    });
+  }
+  ov.addEventListener('lostpointercapture',e=>gesture.end(e.pointerId));
+  ov.addEventListener('pointerdown', e => {
+    if (G.mode !== 'edit' || G.tool === 'preview' || ptrs.size) return;
+    ov.setPointerCapture(e.pointerId); const p = toCanvas(e); ptrs.set(e.pointerId, p);
+    if(G.tool==='grill'){
+      st={type:'smile',start:p};
+    } else if (G.tool === 'brush') {
+      G.undo.push(G.rawA.slice()); if (G.undo.length > 20) G.undo.shift(); updateUndoBtn();
+      G.brush.down = true; G.brush.hover = true; G.brush.x = p[0]; G.brush.y = p[1]; G.brush.last = p; paintSeg(p, p); ovDirty();
+      st = { type: 'brush' };
+    } else {
+      let best = 62 * 100 / G.frame.zoom, hit = null;
+      for (const h of handlePoints(effHandles())) { const d = Math.hypot(h.p[0] - p[0], h.p[1] - p[1]); if (d < best) { best = d; hit = h.id; } }
+      const ordered = G.hand.L[0] <= G.hand.R[0];
+      const key = hit === 'C' ? 'D1' : hit === 'T' ? 'D2' : (hit === 'L') === ordered ? 'L' : 'R';
+      st = hit ? { type: 'handle', key } : { type: 'pan', last: p };
+    }
+  });
+  ov.addEventListener('pointermove', e => {
+    if (G.mode !== 'edit' || G.tool === 'preview') return;
+    const p = toCanvas(e);
+    if (G.mode === 'edit' && G.tool === 'brush') { G.brush.x = p[0]; G.brush.y = p[1]; G.brush.hover = true; ovDirty(); }
+    if (!ptrs.has(e.pointerId) || !st) return;
+    ptrs.set(e.pointerId, p);
+    if(st.type==='smile'){fitSmile(st.start,p);return;}
+    if (st.type === 'brush') {
+      const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
+      for (const ce of (evs.length ? evs : [e])) { const q = toCanvas(ce); paintSeg(G.brush.last, q); G.brush.last = q; }
+      ovDirty();
+    } else if (st.type === 'handle') {
+      const h = G.hand, E = effHandles();
+      if (st.key === 'L' || st.key === 'R') {
+        h[st.key] = p;
+      } else {
+        const k = E.k, m = E.mid;
+        h[st.key] = [m[0] + (p[0] - m[0]) / k, m[1] + (p[1] - m[1]) / k];
+      }
+      invalidate('jewel');
+    } else if (st.type === 'pan') {
+      const dx = p[0] - st.last[0], dy = p[1] - st.last[1]; st.last = p;
+      const h = G.hand; for (const k of ['L', 'R', 'D1', 'D2']) { h[k] = [h[k][0] + dx, h[k][1] + dy]; }
+      invalidate('jewel');
+    }
+  });
+  const up = e => {
+    if (!ptrs.delete(e.pointerId)) return;
+    if (st && st.type === 'brush') { G.brush.down = false; commitMask(); }
+    if (!ptrs.size) st = null;
+    if (G.mode === 'edit' && G.tool === 'brush' && e.pointerType !== 'mouse') { G.brush.hover = false; ovDirty(); }
+  };
+  ov.addEventListener('pointerup', up); ov.addEventListener('pointercancel', up);
+  ov.addEventListener('pointerleave', () => { if (!G.brush.down) { G.brush.hover = false; if (G.tool === 'brush') ovDirty(); } });
+})();
+
+/* ---------------- buttons ---------------- */
+$('reset').addEventListener('click', () => { Object.assign(P, DEFAULTS); changeFrame(G.initialFrame); resetSmile(); $('gold').checked=false; autoPlace(); syncControls(); ['subject', 'jewel', 'final'].forEach(k => dirty[k] = true); ovDirty(); });
+const cmp = $('compare');
+const holdOn = e => { e.preventDefault(); if (G.mode !== 'edit') return; G.showOrig = true; cmp.classList.add('on'); vctx.resetTransform(); vctx.clearRect(0, 0, W, W); render(); };
+const holdOff = () => { if (!G.showOrig) return; G.showOrig = false; cmp.classList.remove('on'); dirty.final = true; ovDirty(); };
+cmp.addEventListener('pointerdown', holdOn); window.addEventListener('pointerup', holdOff); window.addEventListener('pointercancel', holdOff);
+cmp.addEventListener('contextmenu', e => e.preventDefault());
+$('download').addEventListener('click', () => {
+  // Flush the last slider change at export quality even during a fast drag.
+  if (SS !== 2) {
+    clearTimeout(fastTimer);
+    SS = 2;
+    dirty.jewel = dirty.final = true;
+  }
+  holdOff();
+  frame();
+  out.toBlob(async b => {
+    if (!b) { setMsg('Could not export the image. Please try again.'); return; }
+    const file=new File([b],'agc.png',{type:'image/png'});
+    if(matchMedia('(pointer: coarse)').matches && navigator.canShare?.({files:[file]})){
+      try{await navigator.share({files:[file]});return}catch(e){if(e.name==='AbortError')return}
+    }
+    const url = URL.createObjectURL(b), a = document.createElement('a');
+    a.href = url; a.download = 'agc-look.png'; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+  }, 'image/png');
+});
+
+/* ---------------- boot ---------------- */
+(function placeholder() {
+  octx.fillStyle = '#1b1b20'; octx.fillRect(0, 0, W, W);
+  octx.fillStyle = '#6c6c78'; octx.font = '600 38px system-ui,sans-serif'; octx.textAlign = 'center';
+  octx.fillText('Pick a photo to start', W / 2, W / 2);
+})();
+updateDiag();
+const example = new Image();
+example.onload = () => { if (G.mode === 'empty') paintFramed(octx,example); };
+example.src = '/examples/preview/agc.png.webp';
+</script>
+</body>
+</html>

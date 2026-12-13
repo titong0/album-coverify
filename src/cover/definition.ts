@@ -15,8 +15,6 @@ export type Control<P> =
       label: string;
       maxLength?: number;
       className?: string;
-      /** Show the input dimmed while this boolean param is false. */
-      dimUnless?: KeysOfType<P, boolean>;
     }
   | { type: "color"; key: KeysOfType<P, string>; label: string }
   | { type: "checkbox"; key: KeysOfType<P, boolean>; label: string; className?: string }
@@ -35,10 +33,8 @@ export type Control<P> =
       type: "image";
       key: KeysOfType<P, ImageParam>;
       label?: string;
-      /** Recommended crop aspect ratio (width / height). */
-      aspect: number;
-      size?: { min: number; max: number; step: number };
-      position?: { min: number; max: number; step: number; pixelsPerUnit: number };
+      /** Hit area for covers with two independent photos. */
+      dragBox?: { x?: number; y?: number; width: number; height: number };
     }
   | {
       type: "rects";
@@ -57,6 +53,13 @@ export type Rect = { id: string; x: number; y: number };
 
 type KeysOfType<T, V> = { [K in keyof T]-?: T[K] extends V ? K : never }[keyof T] & string;
 
+export type Studio = {
+  hint: string;
+  looks: {label:string; values:Record<string,string|number|boolean>}[];
+  layer?: {label:string; x:string; y:string};
+  accent: string;
+};
+
 export interface CoverDefinition<P extends Record<string, unknown> = any> {
   /** URL segment: /editors/<slug>. */
   slug: string;
@@ -73,6 +76,7 @@ export interface CoverDefinition<P extends Record<string, unknown> = any> {
   /** Editor UI. Ignored by headless rendering. */
   controls: Control<P>[];
   ui: {
+    studio?: Studio;
     /** Show the "needs a transparent background" notice. */
     needsTransparentBg?: boolean;
     /** Page heading, if different from `title`. */

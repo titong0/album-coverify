@@ -20,9 +20,6 @@ dependencies:
   react-icons:
     specifier: ^4.12.0
     version: 4.12.0(react@18.3.1)
-  react-image-crop:
-    specifier: ^10.1.8
-    version: 10.1.8(react@18.3.1)
 
 devDependencies:
   '@cloudflare/workers-types':
@@ -2478,14 +2475,6 @@ packages:
     resolution: {integrity: sha512-IBaDuHiShdZqmfc/TwHu6+d6k2ltNCf3AszxNmjJc1KUfXdEeRJOKyNvLmAHaarhzGmTSVygNdyu8/opXv2gaw==}
     peerDependencies:
       react: '*'
-    dependencies:
-      react: 18.3.1
-    dev: false
-
-  /react-image-crop@10.1.8(react@18.3.1):
-    resolution: {integrity: sha512-4rb8XtXNx7ZaOZarKKnckgz4xLMvds/YrU6mpJfGhGAsy2Mg4mIw1x+DCCGngVGq2soTBVVOxx2s/C6mTX9+pA==}
-    peerDependencies:
-      react: '>=16.13.1'
     dependencies:
       react: 18.3.1
     dev: false

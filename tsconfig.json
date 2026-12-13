@@ -26,6 +26,8 @@
   ],
   "exclude": [
     "node_modules",
+    "out",
+    ".next",
     "worker",
     "cf-pages",
     ".wrangler"

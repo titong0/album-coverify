@@ -31,10 +31,12 @@ const FIXTURE = "/defaults/GKMC_DEFAULT.png"; // a landscape photo for upload-li
 type Case = { name: string; cover: CoverDefinition; params?: Record<string, unknown>; selected?: string };
 
 const cases: Case[] = [
+  { name: "around-the-fur-no-film", cover: getCover("around-the-fur")!, params: { film: 0 } },
+  { name: "cmiygl-custom", cover: getCover("cmiygl")!, params: { name: "Alex", signature: "Sam" } },
   ...COVERS.map((cover) => ({ name: cover.slug, cover })),
   { name: "tlop-long-title", cover: getCover("tlop")!, params: { title: "THE LIFE OF A VERY LONG NAME", bgColor: "#22aa88", belowText: "A / B" } },
   { name: "tlop-moved-images", cover: getCover("tlop")!, params: { firstImage: { x: 0, y: 0, size: 1.5 }, secondImage: { src: FIXTURE, size: 0.5 } } },
-  { name: "wlr-custom-text", cover: getCover("wlr")!, params: { useCustomText: true, titleText: "Slatt", threshold: 90 } },
+  { name: "wlr-custom-text", cover: getCover("wlr")!, params: { titleText: "Slatt", threshold: 90 } },
   { name: "mbdtf-no-border-no-pixels", cover: getCover("mbdtf")!, params: { border: false, pixelation: 0, image: FIXTURE } },
   { name: "mbdtf-max-pixels", cover: getCover("mbdtf")!, params: { pixelation: 32 } },
   {

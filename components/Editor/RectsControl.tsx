@@ -37,7 +37,12 @@ const RectsControl: React.FC<RectsControlProps> = ({
     if (!canvas || !selected) return;
     const onClick = (e: MouseEvent) => {
       const { x, y } = canvasPoint(canvas, e);
-      onChange(rects.map((r) => (r.id === selected ? { ...r, x: x - anchor.x, y: y - anchor.y } : r)));
+      onChange(
+        rects.map((r) =>
+          r.id === selected ? { ...r, x: x - anchor.x, y: y - anchor.y } : r,
+        ),
+      );
+      setSelected("");
     };
     canvas.addEventListener("click", onClick);
     canvas.style.cursor = "crosshair";
@@ -45,22 +50,22 @@ const RectsControl: React.FC<RectsControlProps> = ({
       canvas.removeEventListener("click", onClick);
       canvas.style.cursor = "";
     };
-  }, [canvasRef, rects, selected, onChange, anchor.x, anchor.y]);
+  }, [canvasRef, rects, selected, setSelected, onChange, anchor.x, anchor.y]);
 
-  const add = () => onChange([...rects, { id: Date.now().toString(), ...initial }]);
+  const add = () => {
+    const id = Date.now().toString();
+    onChange([...rects, { id, ...initial }]);
+    setSelected(id);
+  };
   const remove = (id: string) => {
     onChange(rects.filter((r) => r.id !== id));
     if (id === selected) setSelected("");
   };
 
   return (
-    <div className="flex flex-col p-2 bg-slate-300">
+    <div className="flex flex-col">
       <label className="mb-2 text-lg font-bold">{label}</label>
-      {rects.length ? (
-        <p className="mb-1">Select a rectangle below and click on the image</p>
-      ) : (
-        <div>No rectangles added yet.</div>
-      )}
+      {selected && <p className="mb-1">Tap the photo to place the bar.</p>}
       <div className="flex flex-col gap-2 mb-3">
         {rects.map((rect, index) => {
           const isSelected = rect.id === selected;
@@ -68,12 +73,15 @@ const RectsControl: React.FC<RectsControlProps> = ({
             <div key={rect.id}>
               <button
                 type="button"
+                aria-pressed={isSelected}
                 className={`border border-black p-1 transition text-left w-2/3 ${
-                  isSelected ? "bg-green-600 text-white" : "bg-gray-300 hover:bg-green-200"
+                  isSelected
+                    ? "bg-green-600 text-white"
+                    : "bg-gray-300 hover:bg-green-200"
                 }`}
                 onClick={() => setSelected(rect.id)}
               >
-                Rectangle number {index + 1}
+                Bar {index + 1}
               </button>
               <button
                 type="button"
@@ -97,8 +105,12 @@ const RectsControl: React.FC<RectsControlProps> = ({
           );
         })}
       </div>
-      <button type="button" onClick={add} className="p-2 bg-green-500 border w-fit hover:bg-green-400">
-        ➕
+      <button
+        type="button"
+        onClick={add}
+        className="p-2 bg-green-500 border w-fit hover:bg-green-400"
+      >
+        + Add bar
       </button>
     </div>
   );

@@ -19,6 +19,12 @@ export function resolveParams<P extends Record<string, unknown>>(
   for (const [key, value] of Object.entries(overrides)) {
     if (value === undefined) continue;
     const base = cover.defaults[key];
+    // An uploaded photo must never inherit the example's face or matte.
+    if (base && typeof base === "object" && "portrait" in base &&
+        (typeof value === "string" || (value && typeof value === "object" && "src" in value))) {
+      (params as any)[key] = typeof value === "string" ? {src:value} : value;
+      continue;
+    }
     // Image params may be given as a bare src string.
     if (typeof value === "string" && base && typeof base === "object" && "src" in base) {
       (params as any)[key] = { ...base, src: value };

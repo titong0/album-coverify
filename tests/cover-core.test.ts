@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { anchorToTopLeft, resolveParams, scaleToFit, wrapText } from "../src/cover";
-import { COVERS } from "../src/covers";
+import { readdirSync } from "node:fs";
+import { catalog, COVERS } from "../src/covers";
 import tlop from "../src/covers/tlop";
 
 describe("wrapText", () => {
@@ -50,6 +51,10 @@ describe("resolveParams", () => {
 });
 
 describe("cover definitions", () => {
+  it("matches the exact filename of every catalog thumbnail", () => {
+    const filenames = readdirSync("public/examples");
+    for (const { example } of catalog) expect(filenames).toContain(example);
+  });
   it("have unique slugs", () => {
     const slugs = COVERS.map((c) => c.slug);
     expect(new Set(slugs).size).toBe(slugs.length);

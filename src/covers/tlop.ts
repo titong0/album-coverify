@@ -1,6 +1,6 @@
 import { Ctx2d, defineCover, ImageParam } from "../cover";
 
-const imagePosition = { min: -500, max: 1000, step: 5, pixelsPerUnit: 10 };
+const dragBox = { width: 350, height: 300 };
 
 export default defineCover({
   slug: "tlop",
@@ -19,8 +19,8 @@ export default defineCover({
     d.colorBg(p.bgColor);
     drawBelowText(d.ctx, p.belowText);
     drawTitleText(d.ctx, p.title);
-    await d.drawScalableImage(p.firstImage, { width: 350, height: 300 });
-    await d.drawScalableImage(p.secondImage, { width: 350, height: 300 });
+    await d.drawScalableImage(p.firstImage, dragBox);
+    await d.drawScalableImage(p.secondImage, dragBox);
   },
   controls: [
     { type: "color", key: "bgColor", label: "Background color" },
@@ -36,17 +36,13 @@ export default defineCover({
       type: "image",
       key: "firstImage",
       label: "First image",
-      aspect: 3 / 2,
-      size: { min: 0.5, max: 1.5, step: 0.1 },
-      position: imagePosition,
+      dragBox,
     },
     {
       type: "image",
       key: "secondImage",
       label: "Second image",
-      aspect: 3 / 2,
-      size: { min: 0.5, max: 1.5, step: 0.1 },
-      position: imagePosition,
+      dragBox,
     },
   ],
   ui: {

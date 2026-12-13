@@ -7,6 +7,7 @@ import {
   Dimensions,
   ImageOptions,
   ImageParam,
+  LoadedImage,
   Platform,
   Point,
   TextOptions,
@@ -17,7 +18,10 @@ import {
  * as it found it (save/restore), except the explicit filter helpers.
  */
 export class Drawer {
-  constructor(readonly ctx: Ctx2d, readonly platform: Platform) {}
+  constructor(
+    readonly ctx: Ctx2d,
+    readonly platform: Platform,
+  ) {}
 
   get width() {
     return this.ctx.canvas.width;
@@ -27,7 +31,11 @@ export class Drawer {
   }
 
   colorBg(color: CanvColor) {
-    this.drawRect({ x: 0, y: 0 }, { width: this.width, height: this.height }, color);
+    this.drawRect(
+      { x: 0, y: 0 },
+      { width: this.width, height: this.height },
+      color,
+    );
   }
 
   async imgBg(src: string) {
@@ -46,45 +54,115 @@ export class Drawer {
     const { maxCharsPerLine, lineHeight, maxWidth, ...ctxOptions } = options;
     this.ctx.save();
     Object.assign(this.ctx, ctxOptions);
-    if (this.platform.mapFont) this.ctx.font = this.platform.mapFont(this.ctx.font);
+    if (this.platform.mapFont)
+      this.ctx.font = this.platform.mapFont(this.ctx.font);
     const lines = maxCharsPerLine ? wrapText(text, maxCharsPerLine) : [text];
     const step = lineHeight ?? fontSizeOf(this.ctx.font) * 1.2;
     lines.forEach((line, i) => {
-      if (maxWidth === undefined) this.ctx.fillText(line, at.x, at.y + i * step);
+      if (maxWidth === undefined)
+        this.ctx.fillText(line, at.x, at.y + i * step);
       else this.ctx.fillText(line, at.x, at.y + i * step, maxWidth);
     });
     this.ctx.restore();
   }
 
-  /** Draw an image stretched into a fixed box. */
-  async drawFixedImage(src: string, at: Point, box: Dimensions, options?: ImageOptions) {
-    const img = await this.platform.loadImage(src);
-    const { x, y } = anchorToTopLeft(at, box, options);
-    this.ctx.drawImage(img, x, y, box.width, box.height);
+  /** Position an image inside its printed window. Uploads fill the window
+   * without distortion. Built-in artwork keeps its original template fit. */
+  async drawFixedImage(
+    source: string | ImageParam,
+    at: Point,
+    box: Dimensions,
+    options?: ImageOptions,
+  ) {
+    const image = typeof source === "string" ? { src: source } : source;
+    const img = await this.platform.loadImage(image.src);
+    const pos = anchorToTopLeft(at, box, options);
+    const scale = Math.max(box.width / img.width, box.height / img.height);
+    const dims =
+      image.fit === "cover"
+        ? { width: img.width * scale, height: img.height * scale }
+        : box;
+    this.drawFramed(img, image.frame, pos, box, dims, true);
+  }
+
+  private drawFramed(
+    img: LoadedImage,
+    frame: ImageParam["frame"],
+    pos: Point,
+    box: Dimensions,
+    dims: Dimensions,
+    clip: boolean,
+  ) {
+    const c = this.ctx;
+    const neutral =
+      !frame ||
+      (frame.dx === 0 &&
+        frame.dy === 0 &&
+        frame.angle === 0 &&
+        frame.zoom === 100);
+    if (neutral && dims === box) {
+      c.drawImage(img, pos.x, pos.y, box.width, box.height);
+      return;
+    }
+    c.save();
+    if (clip) {
+      c.beginPath();
+      c.rect(pos.x, pos.y, box.width, box.height);
+      c.clip();
+    }
+    c.translate(
+      pos.x + box.width / 2 + (frame?.dx ?? 0),
+      pos.y + box.height / 2 + (frame?.dy ?? 0),
+    );
+    if (frame) {
+      c.rotate((frame.angle * Math.PI) / 180);
+      c.scale(frame.zoom / 100, frame.zoom / 100);
+    }
+    c.drawImage(
+      img,
+      -dims.width / 2,
+      -dims.height / 2,
+      dims.width,
+      dims.height,
+    );
+    c.restore();
   }
 
   /**
    * Draw a user image that keeps its aspect ratio, scaled by `image.size`
    * relative to `baseBox`, positioned at (image.x, image.y).
    */
-  async drawScalableImage(image: ImageParam, baseBox: Dimensions, options?: ImageOptions) {
+  async drawScalableImage(
+    image: ImageParam,
+    baseBox: Dimensions,
+    options?: ImageOptions,
+  ) {
     const img = await this.platform.loadImage(image.src);
     const size = image.size ?? 1;
     const dims = scaleToFit(
       { width: img.width, height: img.height },
-      { width: baseBox.width * size, height: baseBox.height * size }
+      { width: baseBox.width * size, height: baseBox.height * size },
     );
-    const { x, y } = anchorToTopLeft({ x: image.x ?? 0, y: image.y ?? 0 }, dims, options);
-    this.ctx.drawImage(img, x, y, dims.width, dims.height);
+    const { x, y } = anchorToTopLeft(
+      { x: image.x ?? 0, y: image.y ?? 0 },
+      dims,
+      options,
+    );
+    this.drawFramed(img, image.frame, { x, y }, dims, dims, false);
   }
 
   /** Escape hatch for effects the helpers don't cover. */
-  async customDraw(fn: (ctx: Ctx2d, drawer: Drawer) => Promise<unknown> | unknown) {
+  async customDraw(
+    fn: (ctx: Ctx2d, drawer: Drawer) => Promise<unknown> | unknown,
+  ) {
     await fn(this.ctx, this);
   }
 
   /** Run `fn` with CSS filters applied, then restore the previous filter. */
-  async withFilters(filters: Partial<Record<CanvasFilter, number | string>>, fn: () => Promise<unknown> | unknown) {
+  async withFilters(
+    filters: Partial<Record<CanvasFilter, number | string>>,
+    fn: () => Promise<unknown> | unknown,
+  ) {
     const previous = this.ctx.filter;
     this.ctx.filter = Object.entries(filters)
       .map(([name, value]) => `${name}(${value})`)

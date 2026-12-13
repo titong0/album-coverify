@@ -16,11 +16,11 @@ export default defineCover({
     await d.imgBg("/assets/MBDTF_BG.png");
     const at = p.border ? { x: 310, y: 310 } : { x: 299, y: 299 };
     const box = p.border ? { width: 380, height: 380 } : { width: 402, height: 402 };
-    await d.drawFixedImage(p.image.src, at, box);
-    if (p.pixelation > 0) await pixelate(d, p.image.src, 33 - p.pixelation, at, box);
+    if (p.pixelation > 0) await pixelate(d, p.image, 33 - p.pixelation, at, box);
+    else await d.drawFixedImage(p.image, at, box);
   },
   controls: [
-    { type: "image", key: "image", aspect: 1 },
+    { type: "image", key: "image" },
     {
       type: "range",
       key: "pixelation",

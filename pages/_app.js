@@ -1,10 +1,9 @@
 import NavBar from "../components/General/Landing/NavBar";
 import "../index.css";
-import "react-image-crop/dist/ReactCrop.css";
 import { useEffect } from "react";
 import Router from "next/router";
 
-function MyApp({ Component, pageProps }) {
+function MyApp({ Component, pageProps, router }) {
   useEffect(() => {
     function recover(error) {
       const message = `${error?.name || ""} ${error?.message || error || ""}`;
@@ -31,7 +30,7 @@ function MyApp({ Component, pageProps }) {
   }, []);
   return (
     <>
-      <NavBar />
+      {router.pathname !== "/" && <NavBar />}
       <main>
         <Component {...pageProps} />
       </main>

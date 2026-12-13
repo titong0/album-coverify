@@ -4,6 +4,7 @@ export default function Document() {
   return (
     <Html lang="en">
       <Head>
+        <link rel="stylesheet" href="/deck.css" />
         <meta httpEquiv="Content-Type" content="text/html;charset=UTF-8" />
         <meta
           name="description"

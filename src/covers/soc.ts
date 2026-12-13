@@ -14,7 +14,7 @@ export default defineCover({
   },
   async draw(d, p) {
     // The background is a frame with a transparent window: photo goes first.
-    await d.drawFixedImage(p.image.src, { x: 0, y: 150 }, { width: 1000, height: 700 });
+    await d.drawFixedImage(p.image, { x: 0, y: 150 }, { width: 1000, height: 700 });
     await d.imgBg("/assets/SOC_BG.png");
 
     const albumSize = p.albumName.length > 12 ? 1300 / p.albumName.length : 95;
@@ -32,7 +32,7 @@ export default defineCover({
   controls: [
     { type: "text", key: "groupName", label: "Group name", className: "bg-white" },
     { type: "text", key: "albumName", label: "Album name (bottom text)", className: "bg-white" },
-    { type: "image", key: "image", aspect: 1000 / 700 },
+    { type: "image", key: "image" },
   ],
   ui: {
     fileName: (p) => (p.albumName ? `SOC-${p.albumName}` : "SOC"),
