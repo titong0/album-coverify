@@ -1,3 +1,4 @@
+import { framePhotoUrls } from "./photoUrls";
 import { CanvasLike, LoadedImage, Platform } from "../types";
 
 const MAX_CACHED_IMAGES = 40;
@@ -6,11 +7,19 @@ const MAX_CACHED_IMAGES = 40;
  * Browser platform: images through <img>, fonts through FontFace, canvases
  * through document.createElement. Caches decoded images and loaded fonts.
  */
-export function createBrowserPlatform(): Platform {
+export function createBrowserPlatform(): Platform & {
+  prune(params: Record<string, unknown>): void;
+} {
   const images = new Map<string, Promise<LoadedImage>>();
   const fonts = new Map<string, Promise<void>>();
 
   return {
+    prune(params) {
+      const live = framePhotoUrls(params);
+      images.forEach((_, src) => {
+        if (src.startsWith("blob:") && !live.has(src)) images.delete(src);
+      });
+    },
     loadImage(src) {
       let pending = images.get(src);
       if (!pending) {
@@ -53,7 +62,8 @@ export function createBrowserPlatform(): Platform {
 
 /** An <img> not in the DOM reports width/height = natural size, but be explicit. */
 function naturalSized(img: HTMLImageElement): LoadedImage {
-  if (img.width === img.naturalWidth && img.height === img.naturalHeight) return img;
+  if (img.width === img.naturalWidth && img.height === img.naturalHeight)
+    return img;
   return Object.defineProperties(img, {
     width: { value: img.naturalWidth },
     height: { value: img.naturalHeight },

@@ -11,6 +11,7 @@ import { FiArrowDown, FiRotateCcw } from "react-icons/fi";
 import { vinyl } from "./vinyl";
 import s from "./Studio.module.css";
 import MovableImage from "./MovableImage";
+import { usePortraitAnalysis } from "./portrait";
 import PhotoSource from "./PhotoSource";
 import { useFrameInput } from "./FramePanel";
 import { placement } from "../../public/frame";
@@ -29,6 +30,7 @@ const CoverEditor: React.FC<{ cover: CoverDefinition }> = ({ cover }) => {
   const { canvasRef, current, download, error, retry, loading } =
     useCoverRender(cover, params, { selected });
 
+  const analyze = usePortraitAnalysis(false);
   const busy = Object.values(pending).some(Boolean);
   const set = useCallback((key: string, value: unknown) => {
     setParams((current) => ({ ...current, [key]: value }));
@@ -131,6 +133,7 @@ const CoverEditor: React.FC<{ cover: CoverDefinition }> = ({ cover }) => {
       case "image":
         return (
           <PhotoSource
+            analyze={analyze}
             key={key}
             name={key}
             label={control.label}

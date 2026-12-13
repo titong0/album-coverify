@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { FiScissors, FiUpload } from "react-icons/fi";
-import { analyze, decode, encode } from "./portrait";
+import { type Analysis, decode, encode } from "./portrait";
 import { retirePhotoUrl } from "../../src/cover/platform/photoUrls";
 import MaskEditor from "./MaskEditor";
 import FramePanel from "./FramePanel";
@@ -9,6 +9,7 @@ import type { PhotoFrame } from "../../src/cover";
 import s from "./Studio.module.css";
 
 type Props = {
+  analyze: (source: HTMLCanvasElement) => Promise<Analysis>;
   name: string;
   label?: string;
   initial: string;
@@ -25,6 +26,7 @@ type Photo = { source: string; mask?: string; cut?: string };
 
 // Framing happens in the renderer, so the source and matte always stay aligned.
 export default function PhotoSource({
+  analyze,
   name,
   label,
   initial,
@@ -43,7 +45,6 @@ export default function PhotoSource({
   const [refine, setRefine] = useState(false);
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
-  const worker = useRef<Worker>();
   const urls = useRef(new Set<string>());
   const alive = useRef(true);
 
@@ -51,7 +52,6 @@ export default function PhotoSource({
     alive.current = true;
     return () => {
       alive.current = false;
-      worker.current?.terminate();
       urls.current.forEach((url) => retirePhotoUrl(url));
     };
   }, []);
@@ -73,8 +73,12 @@ export default function PhotoSource({
         fresh ? source : await (await fetch(source)).blob(),
       );
       if (!alive.current) return;
-      const src =
-        fresh || source === initial ? url(await encode(canvas)) : source;
+      let src: string;
+      if (fresh || source === initial) {
+        const blob = await encode(canvas);
+        if (!alive.current) return;
+        src = url(blob);
+      } else src = source;
       const next: Photo = {
         source: src,
       };
@@ -83,12 +87,8 @@ export default function PhotoSource({
         try {
           setStatus("Removing background…");
           let mask = manual;
-          if (!mask) {
-            worker.current ??= new Worker("/studio/portrait.js");
-            mask = (
-              await analyze(worker.current, await createImageBitmap(canvas))
-            ).mask;
-          }
+          if (!mask) mask = (await analyze(canvas)).mask;
+          if (!alive.current) return;
           if (!mask) throw new Error("Missing mask");
           const bitmap = await createImageBitmap(mask);
           const ctx = canvas.getContext("2d")!;
@@ -101,8 +101,7 @@ export default function PhotoSource({
           next.cut = url(clipped);
           setStatus("");
         } catch {
-          worker.current?.terminate();
-          worker.current = undefined;
+          if (!alive.current) return;
           setStatus(
             "Couldn't isolate the subject. Use Refine cutout to do it by hand.",
           );
@@ -110,7 +109,7 @@ export default function PhotoSource({
       }
       if (!alive.current) return;
       setPhoto(next);
-      setRemove(cut);
+      setRemove(!!next.cut);
       onChange(next.cut ?? src, fresh);
       urls.current.forEach((old) => {
         if (!Object.values(next).includes(old)) {
@@ -167,8 +166,8 @@ export default function PhotoSource({
               if (checked && !photo.cut) {
                 void process(photo.source, true);
               } else {
-                setRemove(checked);
                 setStatus("");
+                setRemove(checked);
                 onChange(checked && photo.cut ? photo.cut : photo.source);
               }
             }}
@@ -180,7 +179,7 @@ export default function PhotoSource({
           {status}
         </p>
       )}
-      {remove && !busy && photo.source !== initial && (
+      {(remove || !!status) && !busy && photo.source !== initial && (
         <button type="button" onClick={() => setRefine(true)}>
           <FiScissors /> Refine cutout
         </button>

@@ -20,6 +20,8 @@ export default function MaskEditor({
     [size, setSize] = useState(34),
     [count, setCount] = useState(0);
   const [ready, setReady] = useState(false);
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
   const last = useRef<[number, number]>();
   function refresh() {
     const c = overlay.current!.getContext("2d")!;
@@ -30,21 +32,28 @@ export default function MaskEditor({
     c.drawImage(matte.current!, 0, 0);
     setCount(undo.current.length);
   }
+  const src = image.src;
+  const mask = image.portrait?.mask;
   useEffect(() => {
+    setReady(false);
+    setError("");
+    undo.current = [];
+    setCount(0);
+    last.current = undefined;
     const modal = dialog.current!;
     modal.showModal();
     let alive = true;
     async function load() {
       const img = new Image();
-      img.src = image.src;
+      img.src = src;
       await img.decode();
       const m = document.createElement("canvas");
       m.width = img.naturalWidth;
       m.height = img.naturalHeight;
       const c = m.getContext("2d")!;
-      if (image.portrait?.mask) {
+      if (mask) {
         const original = new Image();
-        original.src = image.portrait.mask;
+        original.src = mask;
         await original.decode();
         c.drawImage(original, 0, 0, m.width, m.height);
       } else c.fillRect(0, 0, m.width, m.height);
@@ -55,14 +64,16 @@ export default function MaskEditor({
       refresh();
       setReady(true);
     }
-    void load();
+    void load().catch(() => {
+      if (alive) setError("Couldn’t open the cutout. Close and try again.");
+    });
     return () => {
       alive = false;
       modal.close();
     };
-  }, [image]);
+  }, [src, mask]);
   function paint(e: React.PointerEvent<HTMLCanvasElement>) {
-    if (!ready || !e.isPrimary) return;
+    if (!ready || saving || !e.isPrimary) return;
     const canvas = e.currentTarget,
       rect = canvas.getBoundingClientRect();
     const scale = canvas.width / rect.width,
@@ -85,8 +96,13 @@ export default function MaskEditor({
     refresh();
   }
   return (
-    <dialog ref={dialog} onCancel={onCancel} className={s.mask}>
+    <dialog
+      ref={dialog}
+      onCancel={(event) => (saving ? event.preventDefault() : onCancel())}
+      className={s.mask}
+    >
       <h2>Refine cutout</h2>
+      {error && <p role="alert">{error}</p>}
       <p>Paint to hide or bring back details. Red areas stay hidden.</p>
       <div className={s.pad}>
         <img src={image.src} alt="Your photo" />
@@ -107,7 +123,7 @@ export default function MaskEditor({
           Restore
         </button>
         <button
-          disabled={!count}
+          disabled={saving || !count}
           onClick={() => {
             matte
               .current!.getContext("2d")!
@@ -129,11 +145,22 @@ export default function MaskEditor({
         />
       </label>
       <div className={s.row}>
-        <button onClick={onCancel}>Cancel</button>
+        <button disabled={saving} onClick={onCancel}>
+          Cancel
+        </button>
         <button
           className={s.main}
-          disabled={!ready}
-          onClick={async () => onApply(await encode(matte.current!))}
+          disabled={!ready || saving}
+          onClick={async () => {
+            setSaving(true);
+            try {
+              const blob = await encode(matte.current!);
+              if (dialog.current?.open) onApply(blob);
+            } catch {
+              setSaving(false);
+              setError("Couldn’t save the cutout. Try again.");
+            }
+          }}
         >
           Apply cutout
         </button>

@@ -13,7 +13,7 @@ import { placement } from "../../src/covers/photo";
 import { retirePhotoUrl } from "../../src/cover/platform/photoUrls";
 import FramePanel, { useFrameInput } from "./FramePanel";
 import MaskEditor from "./MaskEditor";
-import { analyze, decode, encode } from "./portrait";
+import { usePortraitAnalysis, decode, encode } from "./portrait";
 import s from "./Studio.module.css";
 import { vinyl } from "./vinyl";
 
@@ -39,8 +39,8 @@ export default function StudioEditor({ cover }: { cover: CoverDefinition }) {
     loading,
     download,
   } = useCoverRender(cover, params, { draft });
-  const worker = useRef<Worker>(),
-    urls = useRef<string[]>([]),
+  const analyze = usePortraitAnalysis(true);
+  const urls = useRef<string[]>([]),
     alive = useRef(true);
   const history = useRef<Params[]>([]),
     lastChange = useRef({ key: "", time: 0 });
@@ -68,7 +68,6 @@ export default function StudioEditor({ cover }: { cover: CoverDefinition }) {
     alive.current = true;
     return () => {
       alive.current = false;
-      worker.current?.terminate();
       urls.current.forEach((url) => retirePhotoUrl(url));
     };
   }, []);
@@ -124,11 +123,7 @@ export default function StudioEditor({ cover }: { cover: CoverDefinition }) {
       if (key === "image") {
         setBusy("Finding your silhouette on this device…");
         try {
-          worker.current ??= new Worker("/studio/portrait.js");
-          const { mask, face, box } = await analyze(
-            worker.current,
-            await createImageBitmap(source),
-          );
+          const { mask, face, box } = await analyze(source);
           if (!alive.current) return;
           next.portrait = {
             face,
@@ -144,8 +139,7 @@ export default function StudioEditor({ cover }: { cover: CoverDefinition }) {
               "Eyes not found. Drag Mask over the eyes and adjust Mask fit.",
             );
         } catch {
-          worker.current?.terminate();
-          worker.current = undefined;
+          if (!alive.current) return;
           setNotice(
             "Automatic cutout unavailable. Try a transparent photo or refine the cutout manually.",
           );

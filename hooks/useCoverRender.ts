@@ -29,10 +29,12 @@ export function useCoverRender(
     let active: Job | undefined;
     let pending: Job | undefined;
     let tick = 0;
+    let watchdog: ReturnType<typeof setTimeout> | undefined;
     const fallback = createBrowserPlatform();
 
     function finish(source?: CanvasImageSource) {
       if (closed || !active) return;
+      clearTimeout(watchdog);
       const c = canvasRef.current?.getContext("2d");
       if (source && c) {
         c.clearRect(0, 0, cover.size, cover.size);
@@ -48,6 +50,8 @@ export function useCoverRender(
     }
 
     async function drawLocally(frame: Frame) {
+      clearTimeout(watchdog);
+      fallback.prune(frame.params);
       try {
         const canvas = await renderCover(cover, frame.params, {
           platform: { ...fallback, draft: frame.draft },
@@ -62,7 +66,10 @@ export function useCoverRender(
     }
 
     function disableWorker() {
-      worker?.terminate();
+      if (!worker || closed) return;
+      clearTimeout(watchdog);
+      worker.onmessage = worker.onmessageerror = worker.onerror = null;
+      worker.terminate();
       worker = undefined;
       if (active && !closed) void drawLocally(active.frame);
     }
@@ -75,6 +82,7 @@ export function useCoverRender(
       pending = undefined;
       if (!worker) return void drawLocally(active.frame);
       try {
+        watchdog = setTimeout(disableWorker, 20000);
         worker.postMessage({ slug: cover.slug, ...active.frame });
       } catch {
         disableWorker();
@@ -87,7 +95,7 @@ export function useCoverRender(
     ) {
       try {
         worker = createRenderWorker();
-        worker.onerror = disableWorker;
+        worker.onmessageerror = worker.onerror = disableWorker;
         worker.onmessage = ({ data }) => {
           if (data.error) {
             // A failed asset or decode affects this frame, not the worker.
@@ -118,6 +126,7 @@ export function useCoverRender(
     };
     return () => {
       closed = true;
+      clearTimeout(watchdog);
       cancelAnimationFrame(tick);
       pending?.release();
       active?.release();

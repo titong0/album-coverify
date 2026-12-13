@@ -3,7 +3,7 @@
 const library = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
 const storage = "https://storage.googleapis.com/mediapipe-models/";
 let models;
-async function loadModels() {
+async function loadModels(needsFace) {
   let base = library;
   const mp = await import(base + "/vision_bundle.mjs").catch(() => {
     base = "https://unpkg.com/@mediapipe/tasks-vision@0.10.14";
@@ -21,12 +21,14 @@ async function loadModels() {
     outputConfidenceMasks: true,
     outputCategoryMask: false,
   });
-  const face = await mp.FaceLandmarker.createFromOptions(files, {
-    ...options(
-      "face_landmarker/face_landmarker/float16/1/face_landmarker.task",
-    ),
-    numFaces: 1,
-  }).catch(() => null);
+  const face =
+    needsFace &&
+    (await mp.FaceLandmarker.createFromOptions(files, {
+      ...options(
+        "face_landmarker/face_landmarker/float16/1/face_landmarker.task",
+      ),
+      numFaces: 1,
+    }).catch(() => null));
   return { seg, face };
 }
 
@@ -148,7 +150,7 @@ function separate(seg, canvas, alpha) {
   }
 }
 
-self.onmessage = async ({ data: { id, image } }) => {
+self.onmessage = async ({ data: { id, image, needsFace = true } }) => {
   try {
     const canvas = new OffscreenCanvas(image.width, image.height);
     const c = canvas.getContext("2d", { willReadFrequently: true });
@@ -156,13 +158,13 @@ self.onmessage = async ({ data: { id, image } }) => {
     const pixels = c.getImageData(0, 0, image.width, image.height).data;
     let clear = 0;
     for (let i = 3; i < pixels.length; i += 64) if (pixels[i] < 10) clear++;
-    const { seg, face } = await (models ??= loadModels());
+    const { seg, face } = await (models ??= loadModels(needsFace));
     const found = separate(
       seg,
       canvas,
       clear > pixels.length / 6400 ? pixels : null,
     );
-    const landmarks = eyes(face, canvas);
+    const landmarks = face ? eyes(face, canvas) : undefined;
     self.postMessage({
       id,
       face: landmarks,

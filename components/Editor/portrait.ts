@@ -1,20 +1,63 @@
+import { useEffect, useRef } from "react";
 import type { PortraitData } from "../../src/cover";
 
 export type Analysis = Omit<PortraitData, "mask"> & { mask?: Blob };
-export function analyze(worker: Worker, image: ImageBitmap): Promise<Analysis> {
-  return new Promise((resolve, reject) => {
-    const timeout = setTimeout(() => reject(new Error("Model timeout")), 45000);
-    worker.onmessage = ({ data }) => {
-      clearTimeout(timeout);
-      if (data.error) reject(new Error(data.error));
-      else resolve(data);
+
+// Both slots in a two-photo cover share the same models. Run one job at
+// a time so a second upload never replaces the first message handler.
+export function usePortraitAnalysis(needsFace: boolean) {
+  const worker = useRef<Worker>();
+  const queue = useRef(Promise.resolve());
+  const active = useRef<() => void>();
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      active.current?.();
+      worker.current?.terminate();
+      worker.current = undefined;
     };
-    worker.onerror = () => {
-      clearTimeout(timeout);
-      reject(new Error("Worker unavailable"));
-    };
-    worker.postMessage({ image }, [image]);
-  });
+  }, []);
+
+  async function run(canvas: HTMLCanvasElement) {
+    if (!mounted.current) throw new Error("Editor closed");
+    const image = await createImageBitmap(canvas);
+    try {
+      if (!mounted.current) throw new Error("Editor closed");
+      const instance = (worker.current ??= new Worker("/studio/portrait.js"));
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      try {
+        return await new Promise<Analysis>((resolve, reject) => {
+          const fail = () => reject(new Error("Portrait analysis unavailable"));
+          active.current = fail;
+          timer = setTimeout(fail, 90000);
+          instance.onmessage = ({ data }) =>
+            data.error ? reject(new Error(data.error)) : resolve(data);
+          instance.onmessageerror = instance.onerror = fail;
+          instance.postMessage({ image, needsFace }, [image]);
+        });
+      } finally {
+        clearTimeout(timer);
+        active.current = undefined;
+        instance.onmessage = instance.onmessageerror = instance.onerror = null;
+      }
+    } catch (error) {
+      worker.current?.terminate();
+      worker.current = undefined;
+      throw error;
+    } finally {
+      image.close();
+    }
+  }
+  return (canvas: HTMLCanvasElement) => {
+    const job = queue.current.then(() => run(canvas));
+    queue.current = job.then(
+      () => {},
+      () => {},
+    );
+    return job;
+  };
 }
 
 export function encode(canvas: HTMLCanvasElement) {

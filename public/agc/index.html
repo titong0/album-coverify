@@ -101,7 +101,7 @@
       <div class="bar"><button id="autoplace" class="grow">Auto-place chain</button></div>
     </div>
     <div id="brushbox" hidden>
-      <div class="hint">Red marks the parts of the photo you’ll keep.</div>
+      <div class="hint">Paint to hide or bring back details. Red areas stay hidden.</div>
       <div class="seg"><button id="br_erase" class="on">Erase</button><button id="br_restore">Restore</button></div>
       <div class="row"><label for="br_size">Brush size</label><output id="o_br_size">50</output>
         <input type="range" id="br_size" min="8" max="160" step="1" value="50"></div>
@@ -252,7 +252,10 @@ $('tool_brush').addEventListener('click', () => setTool('brush'));
 $('tool_preview').addEventListener('click', () => setTool('preview'));
 
 /* ---------------- ML loading ---------------- */
-let MLp = null, ML = null;
+let MLp = null, loadAttempts = 0;
+function closeModels(models) {
+  for (const model of [models.seg, models.face, models.pose]) model?.close();
+}
 function useSoftwareDelegate() {
   if (new URLSearchParams(location.search).get('cpu') === '1') return true;
   const gl = mk(1, 1).getContext('webgl2');
@@ -265,12 +268,15 @@ function useSoftwareDelegate() {
 }
 function loadML() {
   if (MLp) return MLp;
-  MLp = (async () => {
+  // The browser caches failed dynamic imports for the lifetime of the page.
+  loadAttempts++;
+  const bundle = '/vision_bundle.mjs' + (loadAttempts > 1 ? '?retry=' + loadAttempts : '');
+  const pending = (async () => {
     const t0 = performance.now();
     let base = MP_BASE;
-    const mp = await import(`${base}/vision_bundle.mjs`).catch(() => {
+    const mp = await import(base + bundle).catch(() => {
       base = `https://unpkg.com/@mediapipe/tasks-vision@${MP_VER}`;
-      return import(`${base}/vision_bundle.mjs`);
+      return import(base + bundle);
     });
     const fileset = await mp.FilesetResolver.forVisionTasks(`${base}/wasm`);
     const useCPU = useSoftwareDelegate();
@@ -278,30 +284,34 @@ function loadML() {
       const seg = await mp.ImageSegmenter.createFromOptions(fileset, {
         baseOptions: { modelAssetPath: SEG_URL, delegate }, runningMode: 'IMAGE',
         outputConfidenceMasks: true, outputCategoryMask: false });
-      const face = await mp.FaceLandmarker.createFromOptions(fileset, {
-        baseOptions: { modelAssetPath: FACE_URL, delegate }, runningMode: 'IMAGE', numFaces: 1 });
-      let pose = null;                                   // optional: chain placement falls back to the face if this fails
-      try { pose = await mp.PoseLandmarker.createFromOptions(fileset, { baseOptions: { modelAssetPath: POSE_URL, delegate }, runningMode: 'IMAGE', numPoses: 1 }); }
-      catch (e) { console.warn('Pose model unavailable, using face heuristic:', e); }
-      return { seg, face, pose, delegate };
+      try {
+        const face = await mp.FaceLandmarker.createFromOptions(fileset, {
+          baseOptions: { modelAssetPath: FACE_URL, delegate }, runningMode: 'IMAGE', numFaces: 1 });
+        let pose = null;                                   // optional: chain placement falls back to the face if this fails
+        try { pose = await mp.PoseLandmarker.createFromOptions(fileset, { baseOptions: { modelAssetPath: POSE_URL, delegate }, runningMode: 'IMAGE', numPoses: 1 }); }
+        catch (e) { console.warn('Pose model unavailable, using face heuristic:', e); }
+        return { seg, face, pose, delegate };
+      } catch (error) {
+        seg.close();
+        throw error;
+      }
     }
     let m;
     if (useCPU) m = await make('CPU');
     else { try { m = await make('GPU'); } catch (e) { console.warn('GPU delegate failed, using CPU:', e); m = await make('CPU'); } }
-    ML = { mp, make, ...m };
+    if (MLp !== pending) {
+      closeModels(m);
+      throw new Error('Expired model load');
+    }
     D.delegate = m.delegate; D.load = performance.now() - t0; updateDiag();
-    return ML;
+    return { make, ...m };
   })();
-  MLp.catch(e => {
-    MLp = null;
-    console.error(e);
-    $('diag').textContent = 'Model load failed: ' + (e && e.message || e);
-  });
-  return MLp;
+  MLp = pending;
+  return pending;
 }
 
 async function runML(canvas) {
-  await loadML();
+  const ML = await loadML();
   const attempt = () => {
     const t0 = performance.now();
     const sr = ML.seg.segment(canvas);
@@ -329,7 +339,9 @@ async function runML(canvas) {
   catch (e) {
     if (ML.delegate === 'GPU') {
       console.warn('GPU inference failed, retrying on CPU:', e);
-      const m = await ML.make('CPU'); Object.assign(ML, m); D.delegate = 'CPU (GPU failed)';
+      const m = await ML.make('CPU');
+      closeModels(ML);
+      Object.assign(ML, m); D.delegate = 'CPU (GPU failed)';
       return attempt();
     }
     throw e;
@@ -343,7 +355,7 @@ async function loadAssets() {
   const load = async (name, file) => {
     try {
       const im = new Image(); im.decoding = 'async'; im.src = 'assets/' + file;
-      await im.decode(); ASSET[name] = im;
+      await deadline(im.decode(), 12000); ASSET[name] = im;
     } catch (e) { console.warn('asset failed, using procedural fallback:', file); ASSET.fell.push(name); }
   };
   await Promise.all([['cuban', 'chain_cuban.webp'], ['tennis', 'chain_tennis.webp'], ['cross', 'cross.webp'], ['grill', 'grill.webp']].map(([n, f]) => load(n, f)));
@@ -434,6 +446,13 @@ function openFrame(open) {
   $('frameTray').setAttribute('aria-hidden', String(!open));
   $('frameTray').querySelector('fieldset').disabled = !open;
 }
+let frameTimer;
+function finishFrame() {
+  clearTimeout(frameTimer);
+  frameTimer = 0;
+  dirty.frame = true;
+  schedule();
+}
 function changeFrame(patch) {
   Object.assign(G.frame, patch);
   for (const key of ['zoom','angle']) {
@@ -441,7 +460,12 @@ function changeFrame(patch) {
     $(key+'Out').textContent = G.frame[key] + (key === 'zoom' ? '%' : '°');
   }
   if (G.mode === 'empty' && example.naturalWidth) paintFramed(octx,example);
-  if (G.mode === 'edit') { dirty.frame = true; ovDirty(); }
+  if (G.mode === 'edit') {
+    clearTimeout(frameTimer);
+    frameTimer = setTimeout(finishFrame, 130);
+    dirty.frame = true;
+    ovDirty();
+  }
 }
 $('frameKey').onclick = () => openFrame($('frameKey').getAttribute('aria-expanded') !== 'true');
 $('frameTray').parentElement.onkeydown = e => {
@@ -484,12 +508,20 @@ $('file').addEventListener('change', async e => {
   }
   await analyzePhoto();
 });
+async function deadline(task, ms) {
+  let timer;
+  try {
+    return await Promise.race([task, new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error('Download timeout')), ms);
+    })]);
+  } finally { clearTimeout(timer); }
+}
 async function analyzePhoto() {
   setMode('busy'); setMsg('Finding your face and shoulders…');
   paintFramed(octx,G.base);
   try {
     assetsReady ??= loadAssets();
-    const [res] = await Promise.all([runML(G.base),assetsReady]);
+    const [res] = await deadline(Promise.all([runML(G.base),assetsReady]), 90000);
     D.seg = res.tSeg; D.face = res.tFace; D.pose = res.tPose;
     prepareFromML(res);
     G.undo = []; updateUndoBtn();
@@ -498,6 +530,8 @@ async function analyzePhoto() {
     setMsg(G.msg || '');
     schedule();
   } catch (err) {
+    MLp?.then(closeModels, () => {});
+    MLp = null;
     console.warn('Photo analysis failed',err);
     setMode('failed'); setMsg('Couldn’t analyze the photo. Check your connection and retry.');
   }
@@ -1108,7 +1142,9 @@ function render() {
   if (dirty.subject) { buildSubject(); dirty.subject = false; }
   if (dirty.jewel) { buildJewel(); dirty.jewel = false; }
   if (composite) finalPass();
-  presentFrame();
+  // Keep the full-resolution grain pass off the drag path.
+  if (frameTimer) paintFramed(octx,lofiCanvas);
+  else presentFrame();
   dirty.frame = dirty.final = false; dirty.ov = true;
   D.render = performance.now() - t0;
   updateDiag();
@@ -1118,7 +1154,7 @@ function render() {
 function drawOverlay() {
   const c = vctx; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, W, W);
   if (G.mode !== 'edit' || G.showOrig || G.tool === 'preview') return;
-  if (G.tool==='grill') paintFramed(c,G.base);
+  if (G.tool==='grill' || G.tool==='brush') paintFramed(c,G.base);
   c.setTransform(frameMatrix());
   if(G.tool==='grill'){
     const m=G.manual||G.mouth;
@@ -1129,10 +1165,10 @@ function drawOverlay() {
     return;
   }
   if (G.tool === 'brush') {
-    c.fillStyle = 'rgba(0,0,0,.5)'; c.fillRect(0, 0, W, W);           // dimmed render …
-    ovlx.globalCompositeOperation = 'source-over'; ovlx.clearRect(0, 0, W, W); ovlx.drawImage(mcv, 0, 0);
-    ovlx.globalCompositeOperation = 'source-in'; ovlx.fillStyle = 'rgba(255,45,45,.62)'; ovlx.fillRect(0, 0, W, W);
-    c.drawImage(ovl, 0, 0);                                            // … plus the mask as translucent red
+    ovlx.globalCompositeOperation = 'source-over'; ovlx.clearRect(0, 0, W, W);
+    ovlx.fillStyle = 'rgba(255,45,45,.62)'; ovlx.fillRect(0, 0, W, W);
+    ovlx.globalCompositeOperation = 'destination-out'; ovlx.drawImage(mcv, 0, 0);
+    c.drawImage(ovl, 0, 0);
     if (G.brush.hover) {
       c.strokeStyle = G.brush.mode === 'erase' ? '#fff' : '#6f6'; c.lineWidth = 2.5; c.beginPath(); c.arc(G.brush.x, G.brush.y, G.brush.size / 2, 0, 7); c.stroke();
       c.strokeStyle = 'rgba(0,0,0,.6)'; c.lineWidth = 1; c.beginPath(); c.arc(G.brush.x, G.brush.y, G.brush.size / 2 + 2, 0, 7); c.stroke();
@@ -1191,9 +1227,12 @@ $('br_undo').addEventListener('click', () => {
 });
 $('br_reset').addEventListener('click', () => {
   if (!G.segA) return; G.undo.push(G.rawA.slice()); if (G.undo.length > 20) G.undo.shift();
+  resetMask();
+});
+function resetMask() {
   G.rawA = G.segA.slice(); mcvFromRawA(); buildBodyMask(); updateUndoBtn();
   dirty.subject = dirty.jewel = dirty.final = true; schedule();
-});
+}
 const setBrushMode = m => { G.brush.mode = m; $('br_erase').classList.toggle('on', m === 'erase'); $('br_restore').classList.toggle('on', m === 'restore'); ovDirty(); };
 $('br_erase').addEventListener('click', () => setBrushMode('erase'));
 $('br_restore').addEventListener('click', () => setBrushMode('restore'));
@@ -1269,7 +1308,17 @@ $('br_size').addEventListener('input', e => { G.brush.size = +e.target.value; $(
 })();
 
 /* ---------------- buttons ---------------- */
-$('reset').addEventListener('click', () => { Object.assign(P, DEFAULTS); changeFrame(G.initialFrame); resetSmile(); $('gold').checked=false; autoPlace(); syncControls(); ['subject', 'jewel', 'final'].forEach(k => dirty[k] = true); ovDirty(); });
+$('reset').addEventListener('click', () => {
+  Object.assign(P, DEFAULTS);
+  changeFrame(G.initialFrame);
+  G.undo = [];
+  resetMask();
+  resetSmile();
+  $('gold').checked = false;
+  autoPlace();
+  syncControls();
+  ovDirty();
+});
 const cmp = $('compare');
 const holdOn = e => { e.preventDefault(); if (G.mode !== 'edit') return; G.showOrig = true; cmp.classList.add('on'); vctx.resetTransform(); vctx.clearRect(0, 0, W, W); render(); };
 const holdOff = () => { if (!G.showOrig) return; G.showOrig = false; cmp.classList.remove('on'); dirty.final = true; ovDirty(); };
@@ -1283,6 +1332,7 @@ $('download').addEventListener('click', () => {
     dirty.jewel = dirty.final = true;
   }
   holdOff();
+  if (frameTimer) finishFrame();
   frame();
   out.toBlob(async b => {
     if (!b) { setMsg('Could not export the image. Please try again.'); return; }
