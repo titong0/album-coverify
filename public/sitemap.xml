@@ -1,57 +1,26 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<urlset
-      xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
-      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-      xsi:schemaLocation="http://www.sitemaps.org/schemas/sitemap/0.9
-            http://www.sitemaps.org/schemas/sitemap/0.9/sitemap.xsd">
-<!-- created with Free Online Sitemap Generator www.xml-sitemaps.com -->
-
-
-<url>
-  <loc>https://album-coverify.vercel.app/</loc>
-  <lastmod>2022-08-02T02:34:01+00:00</lastmod>
-  <priority>1.00</priority>
-</url>
-<url>
-  <loc>https://album-coverify.vercel.app/tlop</loc>
-  <lastmod>2022-08-02T02:34:01+00:00</lastmod>
-  <priority>0.80</priority>
-</url>
-<url>
-  <loc>https://album-coverify.vercel.app/wlr</loc>
-  <lastmod>2022-08-02T02:34:01+00:00</lastmod>
-  <priority>0.80</priority>
-</url>
-<url>
-  <loc>https://album-coverify.vercel.app/mbdtf</loc>
-  <lastmod>2022-08-02T02:34:01+00:00</lastmod>
-  <priority>0.80</priority>
-</url>
-<url>
-  <loc>https://album-coverify.vercel.app/blonde</loc>
-  <lastmod>2022-08-02T02:34:01+00:00</lastmod>
-  <priority>0.80</priority>
-</url>
-<url>
-  <loc>https://album-coverify.vercel.app/gkmc</loc>
-  <lastmod>2022-08-02T02:34:01+00:00</lastmod>
-  <priority>0.80</priority>
-</url>
-<url>
-  <loc>https://album-coverify.vercel.app/igor</loc>
-  <lastmod>2022-08-02T02:34:01+00:00</lastmod>
-  <priority>0.80</priority>
-</url>
-<url>
-  <loc>https://album-coverify.vercel.app/alt-igor</loc>
-  <lastmod>2022-08-02T02:34:01+00:00</lastmod>
-  <priority>0.80</priority>
-</url>
-<url>
-  <loc>https://album-coverify.vercel.app/soc</loc>
-  <lastmod>2022-08-02T02:34:01+00:00</lastmod>
-  <priority>0.80</priority>
-</url>
-
-
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://album-coverify.pages.dev/</loc></url>
+  <url><loc>https://album-coverify.pages.dev/contact</loc></url>
+  <url><loc>https://album-coverify.pages.dev/credits</loc></url>
+  <url><loc>https://album-coverify.pages.dev/editors/agc</loc></url>
+  <url><loc>https://album-coverify.pages.dev/editors/alt-igor</loc></url>
+  <url><loc>https://album-coverify.pages.dev/editors/around-the-fur</loc></url>
+  <url><loc>https://album-coverify.pages.dev/editors/because-the-internet</loc></url>
+  <url><loc>https://album-coverify.pages.dev/editors/blonde</loc></url>
+  <url><loc>https://album-coverify.pages.dev/editors/cmiygl</loc></url>
+  <url><loc>https://album-coverify.pages.dev/editors/damn</loc></url>
+  <url><loc>https://album-coverify.pages.dev/editors/die-lit</loc></url>
+  <url><loc>https://album-coverify.pages.dev/editors/flower-boy</loc></url>
+  <url><loc>https://album-coverify.pages.dev/editors/gkmc</loc></url>
+  <url><loc>https://album-coverify.pages.dev/editors/goblin</loc></url>
+  <url><loc>https://album-coverify.pages.dev/editors/graduation</loc></url>
+  <url><loc>https://album-coverify.pages.dev/editors/igor</loc></url>
+  <url><loc>https://album-coverify.pages.dev/editors/illmatic</loc></url>
+  <url><loc>https://album-coverify.pages.dev/editors/madvillainy</loc></url>
+  <url><loc>https://album-coverify.pages.dev/editors/mbdtf</loc></url>
+  <url><loc>https://album-coverify.pages.dev/editors/soc</loc></url>
+  <url><loc>https://album-coverify.pages.dev/editors/tlop</loc></url>
+  <url><loc>https://album-coverify.pages.dev/editors/wlr</loc></url>
+  <url><loc>https://album-coverify.pages.dev/editors/wolf</loc></url>
 </urlset>

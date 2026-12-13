@@ -1,12 +1,14 @@
-import Head from "next/head";
+import CustomHead from "../components/General/Landing/CustomHead";
 import InfoPanel from "../components/General/Landing/InfoPanel";
 
 export default function Contact() {
   return (
     <div className="deck-editor">
-      <Head>
-        <title>Contact | Album Coverify</title>
-      </Head>
+      <CustomHead
+        path="/contact"
+        title="Contact | Album Coverify"
+        description="Request an album or get in touch about the editors."
+      />
       <InfoPanel page="contact" />
     </div>
   );

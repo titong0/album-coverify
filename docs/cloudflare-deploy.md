@@ -1,15 +1,39 @@
-# Desplegar Album Coverify en Cloudflare Workers
+# Publicar Album Coverify en Cloudflare Pages
 
-Un solo Worker publica el sitio y la API en el mismo origen. `next build` con `output: 'export'` (Next 16; ya no existe `next export`)
-genera `out/` con la portada, contacto, créditos, los doce editores y la página 404.
-Workers Static Assets sirve estos archivos sin ejecutar la API; únicamente `/api/*`
-pasa primero por `worker/index.ts`. Las rutas desconocidas del sitio devuelven un 404
-HTML, y las de la API un 404 JSON. Los editores siguen dibujando en el canvas del navegador.
-En Vercel se mantiene `npm run build`; allí no se publica la nueva API.
+El sitio público es [Album Coverify](https://album-coverify.pages.dev). Pages sirve el export de Next desde `out/` y reenvía `/api/*` y `/p/*` al Worker privado por el binding `API`. Las 20 tapas se editan en el dispositivo. La primera carga de una foto puede descargar modelos de MediaPipe. Los editores no llaman a `/api/generate`.
+
+## Salida del sampler y las tapas nuevas
+
+Este cambio es de frontend. El Worker y el esquema de D1 ya desplegados se conservan. No se necesitan códigos, migraciones de la base ni generaciones pagas para probar una tapa.
+
+1. Anotar el ID del despliegue actual de producción en Pages y el commit que se va a publicar. Mantener disponible Vercel durante el cambio.
+2. Desde la raíz, con Node 26 y npm, ejecutar la verificación local. Instalar desde el lockfile en un directorio limpio.
+
+   ```sh
+   npm ci
+   npm run check:release
+   ```
+
+   Incluye pruebas, export estático, TypeScript, los enlaces de las páginas y sus recursos, empaquetado de Pages Functions y simulación del Worker. No publica cambios.
+3. Para publicar con autorización, usar el mismo export verificado. Comprobar que la cuenta sea la del proyecto y que la rama de producción sea `main`.
+
+   ```sh
+   npx wrangler whoami
+   (cd cf-pages && npx wrangler pages deploy ../out --project-name album-coverify --branch main)
+   npm run check:live
+   ```
+
+   El chequeo público falla si sigue el sitemap anterior, faltan páginas o recursos, hay versiones mezcladas, las canónicas están mal, falla la redirección de /tlop o no responde el estado del Worker. Comparar el ID de build con el de la prueba local.
+4. Abrir los nueve enlaces de [los avisos](avisos-tapas.md) en una ventana privada. Probar en teléfono y escritorio con una foto nueva. Revisar el recorte, Frame, la descarga o el menú de compartir y volver al sampler. En A Great Chaos probar también Grillz y Reset. Confirmar que una pestaña abierta antes de publicar permite volver a editar. Recién entonces responder los pedidos.
+5. Ante un fallo que impida editar o guardar, pausar los avisos, restaurar el despliegue anterior en Pages y verificar la portada y un editor anterior, por ejemplo `/editors/igor`. La verificación de la versión nueva debe fallar tras ese rollback. No revertir la base ni el Worker por un problema del frontend.
+
+Las redirecciones de `public/_redirects` resuelven las rutas cortas históricas dentro de Pages. Los enlaces ya compartidos en el dominio de Vercel siguen dependiendo de ese proyecto. Cuando se decida trasladar ese tráfico, configurar allí la redirección conservando ruta y parámetros y comprobar enlaces reales antes de retirar el sitio anterior.
+
+El origen canónico está en `src/site.ts`. Si cambia, actualizar también `public/sitemap.xml`, `public/robots.txt`, los enlaces de los avisos y la base de enlaces del script de promociones.
 
 ## Prueba local sin cuenta
 
-Con Node **20.9 o posterior** (requisito mínimo de Next 16; probado con Node 26):
+Con Node 26 y npm se puede probar también la API local.
 
 ```sh
 npm ci
@@ -189,7 +213,7 @@ Para revisar el uso sin ver códigos: `npx wrangler d1 execute album-coverify --
    AdSense en `public/ads.txt`, volver a desplegar y comprobar que `https://DOMINIO/ads.txt`
    devuelve ese texto con estado 200 antes de pedir la verificación en AdSense.
 
-## Dominio público: album-coverify.pages.dev
+## Referencia del dominio público
 
 - La única URL pública es **https://album-coverify.pages.dev** (proyecto de Pages `album-coverify`, configurado en `cf-pages/`).
 - Pages sirve el export estático (`out/`) y las funciones `cf-pages/functions/api/[[path]].ts` y `cf-pages/functions/p/[[path]].ts`

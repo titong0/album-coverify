@@ -1,5 +1,7 @@
 # album-coverify
-A site I made to turn images into album covers. Currently its just covers I like but I may do more.
+Use the sampler to make album covers from your own photos. The 19 catalog renderers run in the browser or Node. A Great Chaos uses its own browser canvas and shares the framing controls.
+
+Run `npm ci` and `npm run check:release` before publishing. See the [Pages release checklist](docs/cloudflare-deploy.md) and [request replies](docs/avisos-tapas.md).
 
 ## How it works
 
@@ -27,7 +29,7 @@ pages/editors/[slug]   one static page per registered cover
    params), `draw(drawer, params)`, `controls` (text, color, range, checkbox,
    image, rects) and `ui` (download colors, file name). Copy a similar cover.
 3. Add it to `COVERS` in `src/covers/index.ts`. The page, the home card and the
-   default-render test appear automatically.
+   default-render test appear automatically. Add the public URL to `public/sitemap.xml`.
 4. `npm run test:update` to record its snapshot, look at
    `tests/__output__/<slug>.png`, commit.
 
@@ -43,7 +45,7 @@ npm run render -- --all -o renders/            # every cover with defaults
 
 ### Tests
 
-`npm test` renders every cover (defaults plus some variants) in Node and compares
+`npm test` renders every headless cover (defaults plus some variants) in Node and compares
 them with the downscaled snapshots in `tests/__snapshots__/`. Full-size renders
 and red diff masks go to `tests/__output__/` (ignored by git). After an intended
 visual change: `npm run test:update`.
